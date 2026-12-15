@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SmartNotes</string>
+    <string name="widget_tasks_label">SmartNotes: Мои дела</string>
+    <string name="widget_tasks_desc">Дела на сегодня, завтра и просроченные прямо на рабочем столе</string>
+    <string name="widget_ai_brief_label">SmartNotes: ИИ-сводка дня</string>
+    <string name="widget_ai_brief_desc">Нейросеть собирает главные дела и фокус дня из заметок</string>
+    <string name="widget_quick_label">SmartNotes: Быстрая запись</string>
+    <string name="widget_quick_desc">Быстрый ввод текста, голоса и заметка дня</string>
+    <string name="shortcut_new_note">Новая заметка</string>
+    <string name="shortcut_ai_chat">ИИ-организатор</string>
+    <string name="shortcut_daily">Заметка дня</string>
+    <string name="shortcut_tasks">Мои дела</string>
+</resources>

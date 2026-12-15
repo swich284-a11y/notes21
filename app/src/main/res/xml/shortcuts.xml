@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_note"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_new_note">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.smartnotes.app"
+            android:targetClass="com.smartnotes.app.CreateNoteActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="ai_chat"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_ai_chat">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.smartnotes.app"
+            android:targetClass="com.smartnotes.app.MainActivity">
+            <extra android:name="extra_shortcut" android:value="chat" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="daily_note"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_daily">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.smartnotes.app"
+            android:targetClass="com.smartnotes.app.MainActivity">
+            <extra android:name="extra_shortcut" android:value="daily" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="tasks_tab"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_tasks">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.smartnotes.app"
+            android:targetClass="com.smartnotes.app.MainActivity">
+            <extra android:name="extra_shortcut" android:value="tasks" />
+        </intent>
+    </shortcut>
+</shortcuts>
