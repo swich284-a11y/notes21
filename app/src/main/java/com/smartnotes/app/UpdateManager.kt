@@ -45,7 +45,7 @@ object UpdateManager {
     fun currentVersionName(context: Context): String {
         return try {
             @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "5.0"
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "7.0"
         } catch (_: Exception) {
             "5.0"
         }
@@ -82,7 +82,7 @@ object UpdateManager {
             connectTimeout = 15_000
             readTimeout = 20_000
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "SmartNotes-Android/5.0")
+            setRequestProperty("User-Agent", "SmartNotes-Android/7.0")
         }
         val text = try {
             val code = conn.responseCode
@@ -131,7 +131,7 @@ object UpdateManager {
             instanceFollowRedirects = true
             connectTimeout = 20_000
             readTimeout = 60_000
-            setRequestProperty("User-Agent", "SmartNotes-Android/5.0")
+            setRequestProperty("User-Agent", "SmartNotes-Android/7.0")
         }
         try {
             val code = conn.responseCode
@@ -183,9 +183,9 @@ object UpdateManager {
     }
 
     fun showUpdateDialog(activity: Activity, release: ReleaseInfo) {
-        val settings = NotesRepository.loadSettings(activity)
-        val accent = ThemeHelper.accentColor(settings.accentColor)
-        val accent2 = ThemeHelper.accentSecondary(settings.accentColor)
+        val p = ThemeHelper.palette(activity)
+        val accent = p.accent
+        val accent2 = p.accent2
         val dp = { v: Int -> ThemeHelper.dp(activity, v) }
         val currentVer = currentVersionName(activity)
 
@@ -196,7 +196,7 @@ object UpdateManager {
 
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            background = ThemeHelper.pill(activity, Color.parseColor("#16161C"), 24, ThemeHelper.BORDER_SUBTLE)
+            background = ThemeHelper.pill(activity, p.sheetBg, 28, p.border)
             setPadding(dp(18), dp(18), dp(18), dp(18))
         }
 
@@ -235,7 +235,7 @@ object UpdateManager {
 
         root.addView(TextView(activity).apply {
             text = "Что нового:"
-            setTextColor(ThemeHelper.TEXT_SEC)
+            setTextColor(p.textSec)
             textSize = 12.5f
             setTypeface(null, Typeface.BOLD)
             setPadding(dp(2), 0, 0, dp(6))
@@ -260,7 +260,7 @@ object UpdateManager {
         }
         val progressLabel = TextView(activity).apply {
             text = "Загрузка APK… 0%"
-            setTextColor(ThemeHelper.TEXT_SEC)
+            setTextColor(p.textSec)
             textSize = 12.5f
             setPadding(0, 0, 0, dp(4))
         }
@@ -268,7 +268,7 @@ object UpdateManager {
             max = 100
             progress = 0
             progressTintList = ColorStateList.valueOf(accent)
-            progressBackgroundTintList = ColorStateList.valueOf(ThemeHelper.BG_CARD_ALT)
+            progressBackgroundTintList = ColorStateList.valueOf(p.cardAlt)
         }
         progressRow.addView(progressLabel)
         progressRow.addView(progressBar)
@@ -279,8 +279,8 @@ object UpdateManager {
             text = "Позже"
             gravity = Gravity.CENTER
             textSize = 14.5f
-            setTextColor(ThemeHelper.TEXT_SEC)
-            background = ThemeHelper.pill(activity, ThemeHelper.BG_CARD_ALT, 14)
+            setTextColor(p.textSec)
+            background = ThemeHelper.pill(activity, p.cardAlt, 14)
             layoutParams = LinearLayout.LayoutParams(0, dp(48), 0.9f).apply { marginEnd = dp(8) }
             setOnClickListener { dialog.dismiss() }
         }
@@ -339,7 +339,7 @@ object UpdateManager {
                         downloading = false
                         updateBtn.alpha = 1f
                         updateBtn.text = "↻  Повторить"
-                        progressLabel.setTextColor(ThemeHelper.DANGER)
+                        progressLabel.setTextColor(p.danger)
                         progressLabel.text = "Ошибка: ${e.message}"
                     }
                 }
@@ -351,7 +351,7 @@ object UpdateManager {
         btnRow.addView(updateBtn)
         root.addView(btnRow)
 
-        ThemeHelper.applyRipples(root)
+        ThemeHelper.applyRipples(root, p.ripple)
         dialog.setContentView(root)
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))

@@ -15,13 +15,13 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -35,7 +35,7 @@ class CreateNoteActivity : AppCompatActivity() {
     private lateinit var statsView: TextView
     private lateinit var statusView: TextView
     private lateinit var submitBtn: TextView
-    private lateinit var voiceBtn: TextView
+    private lateinit var voiceBtn: FrameLayout
 
     private var selectedStyle = NoteStyle.CLEAN
     private var isProcessing = false
@@ -86,7 +86,7 @@ class CreateNoteActivity : AppCompatActivity() {
             if (draft.isNotBlank()) {
                 rawInput.setText(draft)
                 rawInput.setSelection(draft.length)
-                statusView.setTextColor(ThemeHelper.TEXT_SEC)
+                statusView.setTextColor(pal().textSec)
                 statusView.text = "Восстановлен черновик"
             }
         }
@@ -111,31 +111,27 @@ class CreateNoteActivity : AppCompatActivity() {
     }
 
     private fun dp(v: Int) = ThemeHelper.dp(this, v)
+    private fun pal() = ThemeHelper.palette(this)
 
     private fun buildUi(): LinearLayout {
+        val p = pal()
         val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ThemeHelper.BG_ROOT)
         }
+        ThemeHelper.applyRootBackground(outer, p)
 
         val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(8), dp(14), dp(8))
+            setPadding(dp(12), dp(10), dp(14), dp(8))
         }
-        topRow.addView(TextView(this).apply {
-            text = "←"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            contentDescription = "Назад"
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-            setOnClickListener { finish() }
+        topRow.addView(ThemeHelper.vectorIconButton(this, R.drawable.ic_back, p, 42, 20) { finish() }.apply {
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(10)
         })
         topRow.addView(TextView(this).apply {
             text = "Новая запись"
-            setTextColor(Color.WHITE)
-            textSize = 19f
+            setTextColor(p.textMain)
+            textSize = 19.5f
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -143,7 +139,7 @@ class CreateNoteActivity : AppCompatActivity() {
         draftClearBtn = TextView(this).apply {
             text = "Очистить"
             textSize = 12.5f
-            setTextColor(ThemeHelper.TEXT_SEC)
+            setTextColor(p.textSec)
             visibility = View.GONE
             setPadding(dp(10), dp(8), dp(10), dp(8))
             setOnClickListener {
@@ -156,9 +152,9 @@ class CreateNoteActivity : AppCompatActivity() {
 
         modelChip = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.WHITE)
-            background = ThemeHelper.pill(this@CreateNoteActivity, ThemeHelper.BG_CARD_ALT, 12, ThemeHelper.BORDER_SUBTLE)
-            setPadding(dp(10), dp(7), dp(10), dp(7))
+            setTextColor(p.textMain)
+            background = ThemeHelper.pill(this@CreateNoteActivity, p.card, 14, p.border)
+            setPadding(dp(11), dp(7), dp(11), dp(7))
             setOnClickListener { pickModel() }
         }
         topRow.addView(modelChip)
@@ -182,9 +178,9 @@ class CreateNoteActivity : AppCompatActivity() {
         inner.addView(styleScroll)
 
         rawInput = EditText(this).apply {
-            hint = "Пиши как попало — поток мыслей, дела на завтра, конспект…\n\nИИ сам сделает заголовок, чекбоксы, свяжет с другими заметками через [[ссылки]] и покажет результат перед сохранением."
-            setTextColor(Color.WHITE)
-            setHintTextColor(ThemeHelper.TEXT_MUTED)
+            hint = "Пиши как попало — поток мыслей, дела на завтра, конспект…\n\nИИ сам сделает заголовок, проставит даты, свяжет с другими заметками через [[ссылки]] и покажет результат перед сохранением."
+            setTextColor(p.textMain)
+            setHintTextColor(p.textMuted)
             textSize = 16f
             gravity = Gravity.TOP or Gravity.START
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
@@ -192,8 +188,8 @@ class CreateNoteActivity : AppCompatActivity() {
             isSingleLine = false
             setHorizontallyScrolling(false)
             setLineSpacing(dp(4).toFloat(), 1f)
-            background = ThemeHelper.pill(this@CreateNoteActivity, ThemeHelper.BG_CARD, 18, ThemeHelper.BORDER_SUBTLE)
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = ThemeHelper.pill(this@CreateNoteActivity, p.card, 24, p.border)
+            setPadding(dp(18), dp(18), dp(18), dp(18))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -208,15 +204,15 @@ class CreateNoteActivity : AppCompatActivity() {
         val metaRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(6), dp(4), 0)
+            setPadding(dp(6), dp(6), dp(6), 0)
         }
         statusView = TextView(this).apply {
-            setTextColor(ThemeHelper.WARNING)
+            setTextColor(p.warning)
             textSize = 12.5f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         statsView = TextView(this).apply {
-            setTextColor(ThemeHelper.TEXT_MUTED)
+            setTextColor(p.textMuted)
             textSize = 11.5f
         }
         metaRow.addView(statusView)
@@ -227,23 +223,29 @@ class CreateNoteActivity : AppCompatActivity() {
         val btnRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(ThemeHelper.BG_BAR)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setPadding(dp(16), dp(8), dp(16), dp(14))
         }
-        voiceBtn = TextView(this).apply {
-            text = "🎤"
-            textSize = 21f
-            gravity = Gravity.CENTER
+        voiceBtn = ThemeHelper.vectorIconButton(
+            context = this,
+            resId = R.drawable.ic_mic,
+            p = p,
+            sizeDp = 54,
+            iconSizeDp = 21,
+            fillColor = p.dockBg,
+            strokeColor = p.border,
+            iconTint = p.textMain,
+            radiusDp = 27,
+            onClick = { startVoiceInput() }
+        ).apply {
             contentDescription = "Голосовой ввод"
-            background = ThemeHelper.pill(this@CreateNoteActivity, ThemeHelper.BG_CARD_ALT, 16, ThemeHelper.BORDER_SUBTLE)
-            layoutParams = LinearLayout.LayoutParams(dp(56), dp(54)).apply { marginEnd = dp(10) }
-            setOnClickListener { startVoiceInput() }
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(10)
         }
         submitBtn = TextView(this).apply {
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             textSize = 15.5f
             setTypeface(null, Typeface.BOLD)
+            elevation = dp(3).toFloat()
             layoutParams = LinearLayout.LayoutParams(0, dp(54), 1f)
             setOnClickListener { processAndSave() }
         }
@@ -263,14 +265,14 @@ class CreateNoteActivity : AppCompatActivity() {
 
     private fun refreshHeaderAndChips() {
         val settings = NotesRepository.loadSettings(this)
-        val accent = ThemeHelper.accentColor(settings.accentColor)
+        val p = pal()
 
-        modelChip.text = "🤖 ${AppSettings.prettyModelName(settings.selectedModel)} ▾"
-        submitBtn.background = ThemeHelper.pill(this, accent, 16)
+        modelChip.text = "${AppSettings.prettyModelName(settings.selectedModel)} ▾"
+        submitBtn.background = ThemeHelper.gradientPill(this, p.accent, p.accent2, 27)
         submitBtn.text = if (selectedStyle == NoteStyle.RAW || !settings.hasApiKey()) {
-            "💾  Сохранить заметку"
+            "Сохранить заметку"
         } else {
-            "✨  Оформить через ИИ"
+            "Оформить через ИИ"
         }
 
         stylesRow.removeAllViews()
@@ -280,14 +282,15 @@ class CreateNoteActivity : AppCompatActivity() {
                 text = "${st.emoji} ${st.title}"
                 textSize = 13f
                 gravity = Gravity.CENTER
-                setTextColor(if (active) Color.WHITE else ThemeHelper.TEXT_SEC)
+                setTextColor(if (active) p.onAccent else p.textSec)
                 setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
                 background = ThemeHelper.pill(
                     this@CreateNoteActivity,
-                    if (active) accent else ThemeHelper.BG_CARD,
-                    12
+                    if (active) p.accent else p.card,
+                    18,
+                    if (active) 0 else p.border
                 )
-                setPadding(dp(13), 0, dp(13), 0)
+                setPadding(dp(14), 0, dp(14), 0)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     dp(38)
@@ -314,7 +317,7 @@ class CreateNoteActivity : AppCompatActivity() {
             if (nice != id) "$nice ($id)" else id
         }.toTypedArray()
 
-        AlertDialog.Builder(this)
+        ThemeHelper.dialogBuilder(this)
             .setTitle("Какой нейросетью оформить?")
             .setItems(labels) { _, which ->
                 settings.selectedModel = list[which]
@@ -346,6 +349,7 @@ class CreateNoteActivity : AppCompatActivity() {
         }
 
         val settings = NotesRepository.loadSettings(this)
+        val p = pal()
         val useAi = selectedStyle != NoteStyle.RAW && settings.hasApiKey()
 
         if (!useAi) {
@@ -365,7 +369,7 @@ class CreateNoteActivity : AppCompatActivity() {
         isProcessing = true
         submitBtn.alpha = 0.55f
         voiceBtn.alpha = 0.55f
-        statusView.setTextColor(ThemeHelper.WARNING)
+        statusView.setTextColor(p.warning)
         statusView.text = "⏳ ${AppSettings.prettyModelName(settings.selectedModel)} оформляет…"
 
         val styleSnapshot = selectedStyle
@@ -387,7 +391,7 @@ class CreateNoteActivity : AppCompatActivity() {
                     isProcessing = false
                     submitBtn.alpha = 1f
                     voiceBtn.alpha = 1f
-                    statusView.setTextColor(ThemeHelper.DANGER)
+                    statusView.setTextColor(p.danger)
                     statusView.text = "Ошибка: ${e.message}"
                 }
             }
@@ -395,27 +399,27 @@ class CreateNoteActivity : AppCompatActivity() {
     }
 
     private fun showAiPreviewBeforeSave(res: FormattedNoteResult, rawText: String) {
-        val accent = ThemeHelper.accentColor(NotesRepository.loadSettings(this).accentColor)
+        val p = pal()
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(6), dp(20), dp(6))
+            setPadding(dp(20), dp(8), dp(20), dp(8))
         }
         content.addView(TextView(this).apply {
             text = res.title
-            setTextColor(Color.WHITE)
+            setTextColor(p.textMain)
             textSize = 19f
             setTypeface(null, Typeface.BOLD)
         })
         if (res.tags.isNotEmpty()) {
             content.addView(TextView(this).apply {
                 text = res.tags.joinToString("  ") { "#$it" }
-                setTextColor(accent)
+                setTextColor(p.accent)
                 textSize = 12.5f
                 setPadding(0, dp(4), 0, dp(8))
             })
         }
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        MarkdownRenderer.renderInto(this, body, res.markdown, accent, { _, _ -> }, { })
+        MarkdownRenderer.renderInto(this, body, res.markdown, p.accent, { _, _ -> }, { })
         content.addView(body)
 
         val scroll = ScrollView(this).apply {
@@ -426,7 +430,7 @@ class CreateNoteActivity : AppCompatActivity() {
             )
         }
 
-        AlertDialog.Builder(this)
+        ThemeHelper.dialogBuilder(this)
             .setTitle("Готово · проверить перед сохранением")
             .setView(scroll)
             .setPositiveButton("✓ Применить и сохранить") { _, _ ->
@@ -447,9 +451,10 @@ class CreateNoteActivity : AppCompatActivity() {
         tags: MutableList<String>
     ) {
         val settings = NotesRepository.loadSettings(this)
+        val p = pal()
         isProcessing = true
         submitBtn.alpha = 0.55f
-        statusView.setTextColor(ThemeHelper.TEXT_SEC)
+        statusView.setTextColor(p.textSec)
         statusView.text = "Сохраняю…"
 
         executor.execute {
@@ -499,7 +504,7 @@ class CreateNoteActivity : AppCompatActivity() {
                     if (isFinishing || isDestroyed) return@post
                     isProcessing = false
                     submitBtn.alpha = 1f
-                    statusView.setTextColor(ThemeHelper.DANGER)
+                    statusView.setTextColor(p.danger)
                     statusView.text = "Ошибка сохранения: ${e.message}"
                 }
             }

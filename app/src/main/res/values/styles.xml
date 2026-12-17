@@ -1,12 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.SmartNotes" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">#09090B</item>
-        <item name="android:statusBarColor">#09090B</item>
-        <item name="android:navigationBarColor">#09090B</item>
-        <item name="colorAccent">#A855F7</item>
-        <item name="colorPrimary">#16161A</item>
-        <item name="colorPrimaryDark">#09090B</item>
-        <item name="android:colorEdgeEffect">#2A2A34</item>
+        <item name="android:windowBackground">#181414</item>
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:navigationBarColor">#00000000</item>
+        <item name="colorAccent">#D97736</item>
+        <item name="colorPrimary">#25201E</item>
+        <item name="colorPrimaryDark">#181414</item>
+        <item name="android:colorEdgeEffect">#33FFFFFF</item>
+    </style>
+
+    <style name="Theme.SmartNotes.Dialog.Light" parent="Theme.AppCompat.Light.Dialog.Alert">
+        <item name="colorAccent">#C96A2B</item>
+        <item name="android:windowBackground">#FFFDF9</item>
+    </style>
+
+    <style name="Theme.SmartNotes.Dialog.Dark" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="colorAccent">#E08A4E</item>
+        <item name="android:windowBackground">#1F1B1A</item>
     </style>
 </resources>

@@ -37,6 +37,7 @@ object MarkdownRenderer {
         onToggleCheckbox: (lineIndex: Int, newChecked: Boolean) -> Unit,
         onWikiLinkClick: (targetTitle: String) -> Unit
     ) {
+        val p = ThemeHelper.palette(context)
         container.removeAllViews()
         fun dp(v: Int) = ThemeHelper.dp(context, v)
 
@@ -54,14 +55,13 @@ object MarkdownRenderer {
             val rawLine = lines[idx]
             val trimmed = rawLine.trim()
 
-            // Markdown table block detection
             if (isTableRow(trimmed) && idx + 1 < lines.size && isTableRow(lines[idx + 1].trim())) {
                 val block = mutableListOf<String>()
                 while (idx < lines.size && isTableRow(lines[idx].trim())) {
                     block.add(lines[idx].trim())
                     idx++
                 }
-                renderTable(context, container, block, accentColor, onWikiLinkClick)
+                renderTable(context, container, block, p, accentColor, onWikiLinkClick)
                 continue
             }
 
@@ -87,29 +87,29 @@ object MarkdownRenderer {
                         setTypeface(null, Typeface.BOLD)
                         setPadding(0, dp(10), 0, dp(4))
                     }
-                    applyInteractiveLinks(tv, parseInline(trimmed.removePrefix("### "), accentColor, onWikiLinkClick))
+                    applyInteractiveLinks(tv, parseInline(trimmed.removePrefix("### "), p, accentColor, onWikiLinkClick))
                     container.addView(tv)
                 }
 
                 trimmed.startsWith("## ") -> {
                     val tv = TextView(context).apply {
-                        setTextColor(Color.WHITE)
+                        setTextColor(p.textMain)
                         textSize = 18.5f
                         setTypeface(null, Typeface.BOLD)
                         setPadding(0, dp(14), 0, dp(6))
                     }
-                    applyInteractiveLinks(tv, parseInline(trimmed.removePrefix("## "), accentColor, onWikiLinkClick))
+                    applyInteractiveLinks(tv, parseInline(trimmed.removePrefix("## "), p, accentColor, onWikiLinkClick))
                     container.addView(tv)
                 }
 
                 trimmed.startsWith("# ") -> {
                     val tv = TextView(context).apply {
-                        setTextColor(Color.WHITE)
+                        setTextColor(p.textMain)
                         textSize = 21f
                         setTypeface(null, Typeface.BOLD)
                         setPadding(0, dp(14), 0, dp(6))
                     }
-                    applyInteractiveLinks(tv, parseInline(trimmed.removePrefix("# "), accentColor, onWikiLinkClick))
+                    applyInteractiveLinks(tv, parseInline(trimmed.removePrefix("# "), p, accentColor, onWikiLinkClick))
                     container.addView(tv)
                 }
 
@@ -122,13 +122,13 @@ object MarkdownRenderer {
                     val row = LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        minimumHeight = dp(48)
-                        background = ThemeHelper.pill(context, ThemeHelper.BG_CARD, 14, ThemeHelper.BORDER_SUBTLE)
-                        setPadding(dp(12), dp(10), dp(12), dp(10))
+                        minimumHeight = dp(50)
+                        background = ThemeHelper.pill(context, p.card, 16, p.border)
+                        setPadding(dp(13), dp(11), dp(13), dp(11))
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
                             LinearLayout.LayoutParams.WRAP_CONTENT
-                        ).apply { bottomMargin = dp(7) }
+                        ).apply { bottomMargin = dp(8) }
                         setOnClickListener { v ->
                             v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             onToggleCheckbox(lineIndex, !isChecked)
@@ -138,17 +138,17 @@ object MarkdownRenderer {
                     val box = TextView(context).apply {
                         text = if (isChecked) "✓" else ""
                         gravity = Gravity.CENTER
-                        setTextColor(Color.WHITE)
+                        setTextColor(p.onAccent)
                         textSize = 13.5f
                         setTypeface(null, Typeface.BOLD)
                         background = GradientDrawable().apply {
                             shape = GradientDrawable.RECTANGLE
-                            cornerRadius = dp(7).toFloat()
+                            cornerRadius = dp(8).toFloat()
                             if (isChecked) {
                                 setColor(accentColor)
                             } else {
                                 setColor(Color.TRANSPARENT)
-                                setStroke(dp(2), Color.parseColor("#63636E"))
+                                setStroke(dp(2), p.textMuted)
                             }
                         }
                         layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply {
@@ -161,9 +161,9 @@ object MarkdownRenderer {
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     }
                     col.addView(TextView(context).apply {
-                        text = parseInline(cleanBody, accentColor, null)
+                        text = parseInline(cleanBody, p, accentColor, null)
                         textSize = 15.5f
-                        setTextColor(if (isChecked) ThemeHelper.TEXT_MUTED else ThemeHelper.TEXT_MAIN)
+                        setTextColor(if (isChecked) p.textMuted else p.textMain)
                         if (isChecked) {
                             paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
                         }
@@ -171,21 +171,21 @@ object MarkdownRenderer {
                     val badgeLabel = DateHelper.formatDueBadge(dueIso)
                     if (badgeLabel != null) {
                         val (bgCol, txtCol) = if (isChecked) {
-                            ThemeHelper.BG_CARD_ALT to ThemeHelper.TEXT_MUTED
+                            p.cardAlt to p.textMuted
                         } else {
-                            ThemeHelper.dueBadgeColors(dueIso, accentColor)
+                            ThemeHelper.dueBadgeColors(dueIso, p)
                         }
                         col.addView(TextView(context).apply {
-                            text = "📅 $badgeLabel"
+                            text = badgeLabel
                             textSize = 11.5f
                             setTypeface(null, Typeface.BOLD)
                             setTextColor(txtCol)
-                            background = ThemeHelper.pill(context, bgCol, 8)
-                            setPadding(dp(8), dp(2), dp(8), dp(2))
+                            background = ThemeHelper.pill(context, bgCol, 9)
+                            setPadding(dp(9), dp(2), dp(9), dp(2))
                             layoutParams = LinearLayout.LayoutParams(
                                 LinearLayout.LayoutParams.WRAP_CONTENT,
                                 LinearLayout.LayoutParams.WRAP_CONTENT
-                            ).apply { topMargin = dp(4) }
+                            ).apply { topMargin = dp(5) }
                         })
                     }
 
@@ -206,12 +206,12 @@ object MarkdownRenderer {
                         setPadding(0, 0, dp(8), 0)
                     })
                     val tv = TextView(context).apply {
-                        setTextColor(ThemeHelper.TEXT_MAIN)
+                        setTextColor(p.textMain)
                         textSize = 15.5f
                         setLineSpacing(dp(3).toFloat(), 1f)
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     }
-                    applyInteractiveLinks(tv, parseInline(trimmed.substring(2), accentColor, onWikiLinkClick))
+                    applyInteractiveLinks(tv, parseInline(trimmed.substring(2), p, accentColor, onWikiLinkClick))
                     row.addView(tv)
                     container.addView(row)
                 }
@@ -229,12 +229,12 @@ object MarkdownRenderer {
                         setPadding(0, 0, dp(8), 0)
                     })
                     val tv = TextView(context).apply {
-                        setTextColor(ThemeHelper.TEXT_MAIN)
+                        setTextColor(p.textMain)
                         textSize = 15.5f
                         setLineSpacing(dp(3).toFloat(), 1f)
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     }
-                    applyInteractiveLinks(tv, parseInline(numberedMatch.groupValues[2], accentColor, onWikiLinkClick))
+                    applyInteractiveLinks(tv, parseInline(numberedMatch.groupValues[2], p, accentColor, onWikiLinkClick))
                     row.addView(tv)
                     container.addView(row)
                 }
@@ -242,7 +242,7 @@ object MarkdownRenderer {
                 trimmed.startsWith("> ") -> {
                     val quote = LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL
-                        background = ThemeHelper.pill(context, ThemeHelper.BG_CARD, 12)
+                        background = ThemeHelper.pill(context, p.card, 14, p.border)
                         setPadding(dp(12), dp(10), dp(12), dp(10))
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -259,18 +259,18 @@ object MarkdownRenderer {
                         }
                     })
                     val tv = TextView(context).apply {
-                        setTextColor(ThemeHelper.TEXT_SEC)
+                        setTextColor(p.textSec)
                         textSize = 14.5f
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     }
-                    applyInteractiveLinks(tv, parseInline(trimmed.removePrefix("> "), accentColor, onWikiLinkClick))
+                    applyInteractiveLinks(tv, parseInline(trimmed.removePrefix("> "), p, accentColor, onWikiLinkClick))
                     quote.addView(tv)
                     container.addView(quote)
                 }
 
                 trimmed == "---" || trimmed == "***" -> {
                     container.addView(TextView(context).apply {
-                        setBackgroundColor(ThemeHelper.BORDER_SUBTLE)
+                        setBackgroundColor(p.border)
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
                             dp(1)
@@ -283,12 +283,12 @@ object MarkdownRenderer {
 
                 else -> {
                     val tv = TextView(context).apply {
-                        setTextColor(ThemeHelper.TEXT_MAIN)
+                        setTextColor(p.textMain)
                         textSize = 15.5f
                         setLineSpacing(dp(3).toFloat(), 1f)
                         setPadding(0, dp(3), 0, dp(3))
                     }
-                    applyInteractiveLinks(tv, parseInline(trimmed, accentColor, onWikiLinkClick))
+                    applyInteractiveLinks(tv, parseInline(trimmed, p, accentColor, onWikiLinkClick))
                     container.addView(tv)
                 }
             }
@@ -308,6 +308,7 @@ object MarkdownRenderer {
         context: Context,
         container: LinearLayout,
         block: List<String>,
+        p: ThemePalette,
         accentColor: Int,
         onWikiLinkClick: (String) -> Unit
     ) {
@@ -318,7 +319,7 @@ object MarkdownRenderer {
         val colCount = rows.maxOf { it.size }.coerceAtLeast(1)
         val wrapper = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
-            background = ThemeHelper.pill(context, ThemeHelper.BG_CARD, 14, ThemeHelper.BORDER_SUBTLE)
+            background = ThemeHelper.pill(context, p.card, 16, p.border)
             setPadding(dp(2), dp(2), dp(2), dp(2))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -334,18 +335,18 @@ object MarkdownRenderer {
             val isHeader = rIdx == 0
             val tr = TableRow(context).apply {
                 val bgColor = when {
-                    isHeader -> Color.parseColor("#23232D")
-                    rIdx % 2 == 0 -> Color.parseColor("#1A1A21")
-                    else -> ThemeHelper.BG_CARD
+                    isHeader -> p.cardAlt
+                    rIdx % 2 == 0 -> p.card
+                    else -> p.bgMid
                 }
                 setBackgroundColor(bgColor)
             }
             for (c in 0 until colCount) {
                 val raw = cells.getOrElse(c) { "" }
-                val parsed = parseInline(raw, accentColor, onWikiLinkClick)
+                val parsed = parseInline(raw, p, accentColor, onWikiLinkClick)
                 val cellTv = TextView(context).apply {
                     text = parsed
-                    setTextColor(if (isHeader) Color.WHITE else ThemeHelper.TEXT_MAIN)
+                    setTextColor(p.textMain)
                     textSize = 13.5f
                     if (isHeader) setTypeface(null, Typeface.BOLD)
                     maxWidth = dp(220)
@@ -360,7 +361,7 @@ object MarkdownRenderer {
             table.addView(tr)
             if (rIdx < rows.lastIndex) {
                 table.addView(View(context).apply {
-                    setBackgroundColor(ThemeHelper.BORDER_SUBTLE)
+                    setBackgroundColor(p.border)
                     layoutParams = TableLayout.LayoutParams(TableLayout.LayoutParams.MATCH_PARENT, dp(1))
                 })
             }
@@ -371,6 +372,7 @@ object MarkdownRenderer {
 
     fun parseInline(
         input: String,
+        p: ThemePalette,
         accentColor: Int,
         onWikiLinkClick: ((String) -> Unit)?
     ): SpannableStringBuilder {
@@ -411,7 +413,7 @@ object MarkdownRenderer {
                     val start = sb.length
                     sb.append(input.substring(i + 2, end))
                     sb.setSpan(StyleSpan(Typeface.BOLD), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    sb.setSpan(ForegroundColorSpan(Color.WHITE), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(ForegroundColorSpan(p.textMain), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     i = end + 2
                     continue
                 }
@@ -422,7 +424,7 @@ object MarkdownRenderer {
                     val start = sb.length
                     sb.append(input.substring(i + 2, end))
                     sb.setSpan(StrikethroughSpan(), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    sb.setSpan(ForegroundColorSpan(ThemeHelper.TEXT_MUTED), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(ForegroundColorSpan(p.textMuted), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     i = end + 2
                     continue
                 }
@@ -433,8 +435,8 @@ object MarkdownRenderer {
                     val start = sb.length
                     sb.append(" ").append(input.substring(i + 1, end)).append(" ")
                     sb.setSpan(TypefaceSpan("monospace"), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    sb.setSpan(BackgroundColorSpan(Color.parseColor("#282832")), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    sb.setSpan(ForegroundColorSpan(Color.parseColor("#FF9F0A")), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(BackgroundColorSpan(p.codeBg), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(ForegroundColorSpan(p.codeText), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     i = end + 1
                     continue
                 }

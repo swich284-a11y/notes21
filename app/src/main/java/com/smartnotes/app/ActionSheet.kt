@@ -42,6 +42,7 @@ class ActionSheet(
     }
 
     fun show() {
+        val p = ThemeHelper.palette(context)
         val dp = { v: Int -> ThemeHelper.dp(context, v) }
         val dialog = Dialog(context).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -50,36 +51,36 @@ class ActionSheet(
 
         val sheetBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            setColor(Color.parseColor("#18181E"))
-            val r = dp(24).toFloat()
+            setColor(p.sheetBg)
+            val r = dp(28).toFloat()
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            setStroke(dp(1), p.border)
         }
 
-        val baseBottom = dp(20)
+        val baseBottom = dp(22)
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = sheetBg
-            setPadding(dp(12), dp(10), dp(12), baseBottom)
+            setPadding(dp(14), dp(12), dp(14), baseBottom)
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bottom = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
-            v.setPadding(dp(12), dp(10), dp(12), baseBottom + bottom)
+            v.setPadding(dp(14), dp(12), dp(14), baseBottom + bottom)
             insets
         }
 
-        // Handle pill
         root.addView(View(context).apply {
-            background = ThemeHelper.pill(context, Color.parseColor("#3E3E4A"), 3)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(4)).apply {
+            background = ThemeHelper.pill(context, p.border, 3)
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(12)
+                bottomMargin = dp(14)
             }
         })
 
         if (!title.isNullOrBlank()) {
             root.addView(TextView(context).apply {
                 text = title
-                setTextColor(ThemeHelper.TEXT_SEC)
+                setTextColor(p.textSec)
                 textSize = 13f
                 setTypeface(null, Typeface.BOLD)
                 maxLines = 2
@@ -93,7 +94,7 @@ class ActionSheet(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(52)
-                background = ThemeHelper.pill(context, Color.TRANSPARENT, 14)
+                background = ThemeHelper.pill(context, Color.TRANSPARENT, 16)
                 setPadding(dp(12), dp(10), dp(12), dp(10))
                 isClickable = true
                 setOnClickListener {
@@ -104,10 +105,11 @@ class ActionSheet(
 
             row.addView(TextView(context).apply {
                 text = entry.icon
-                textSize = 18f
+                textSize = 17f
                 gravity = Gravity.CENTER
-                setTextColor(if (entry.danger) DANGER else Color.WHITE)
-                layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                setTextColor(if (entry.danger) p.danger else p.textMain)
+                background = ThemeHelper.pill(context, if (entry.danger) p.dangerBg else p.cardAlt, 12)
+                layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply {
                     marginEnd = dp(12)
                 }
             })
@@ -119,14 +121,14 @@ class ActionSheet(
             col.addView(TextView(context).apply {
                 text = entry.label
                 textSize = 15.5f
-                setTextColor(if (entry.danger) DANGER else Color.WHITE)
+                setTextColor(if (entry.danger) p.danger else p.textMain)
                 setTypeface(null, Typeface.BOLD)
             })
             if (!entry.subtitle.isNullOrBlank()) {
                 col.addView(TextView(context).apply {
                     text = entry.subtitle
                     textSize = 12.5f
-                    setTextColor(ThemeHelper.TEXT_MUTED)
+                    setTextColor(p.textMuted)
                     setPadding(0, dp(2), 0, 0)
                 })
             }
@@ -143,7 +145,7 @@ class ActionSheet(
             ViewGroup.LayoutParams.WRAP_CONTENT
         ))
 
-        ThemeHelper.applyRipples(root)
+        ThemeHelper.applyRipples(root, p.ripple)
         dialog.setContentView(root)
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -154,6 +156,6 @@ class ActionSheet(
     }
 
     companion object {
-        val DANGER = Color.parseColor("#FF453A")
+        val DANGER = Color.parseColor("#E5534B")
     }
 }

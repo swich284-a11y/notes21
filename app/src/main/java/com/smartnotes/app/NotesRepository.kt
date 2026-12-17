@@ -65,7 +65,7 @@ object NotesRepository {
             title = "Фишки SmartNotes",
             markdown = "Здесь собраны лучшие штуки из Obsidian, планировщика и ИИ-чата:\n\n## Задачи по дням\nДобавляй дату к чекбоксу в формате `📅 YYYY-MM-DD` — во вкладке **Дела** всё само разложится на Сегодня, Завтра, Послезавтра и дальше. Эти же даты понимает плагин Obsidian Tasks.\n\n## ИИ-чат и любой API\nНажми **🤖** в шапке, чтобы открыть чат с нейросетью и в один тап сохранить диалог или отдельный ответ в заметку и Obsidian. В настройках можно подключить любой API (OpenAI-совместимый, Gemini Native, Claude Native) и сохранить профили.\n\n## Таблицы и связи\n| Функция | Как работает |\n| --- | --- |\n| Связи | Пиши `[[Название]]`, как в [[Стартовый чеклист]] |\n| Обновления | Укажи свой GitHub-репозиторий в настройках |\n| Синхронизация | Выгрузка всех заметок и подтягивание из папки Obsidian |",
             tags = mutableListOf("гайд", "obsidian"),
-            colorTag = "purple",
+            colorTag = "green",
             createdAt = now - 60_000L,
             updatedAt = now - 60_000L
         )
@@ -75,7 +75,7 @@ object NotesRepository {
             markdown = "Кидай сюда поток мыслей текстом или голосом — нейросеть оформит заметку, расставит даты задач и разложит по тегам. Подробнее смотри в [[Фишки SmartNotes]].\n\n## Настроить за 2 минуты\n- [ ] Зайти в ⋮ → Настройки и подключить свой API-ключ 📅 $today\n- [ ] Добавить на рабочий стол виджеты **Мои дела** и **ИИ-сводка дня** 📅 $today\n- [ ] Попробовать перенести задачу на другой день долгим нажатием 📅 $tomorrow",
             tags = mutableListOf("старт", "дела"),
             pinned = true,
-            colorTag = "pink",
+            colorTag = "orange",
             createdAt = now,
             updatedAt = now
         )
@@ -584,7 +584,9 @@ object NotesRepository {
             customModels = custom,
             profiles = profiles,
             activeProfileId = p.getString("activeProfileId", "") ?: "",
-            accentColor = p.getString("accentColor", "purple") ?: "purple",
+            uiTheme = p.getString("uiTheme", ThemeHelper.THEME_CREAM) ?: ThemeHelper.THEME_CREAM,
+            notesGridMode = p.getBoolean("notesGridMode", true),
+            accentColor = p.getString("accentColor", "orange") ?: "orange",
             autoRefreshAiWidget = p.getBoolean("autoRefreshAiWidget", false),
             githubEnabled = p.getBoolean("githubEnabled", false),
             githubToken = p.getString("githubToken", "") ?: "",
@@ -615,6 +617,8 @@ object NotesRepository {
             .putString("customModels", customArr.toString())
             .putString("profiles", profArr.toString())
             .putString("activeProfileId", s.activeProfileId)
+            .putString("uiTheme", s.uiTheme)
+            .putBoolean("notesGridMode", s.notesGridMode)
             .putString("accentColor", s.accentColor)
             .putBoolean("autoRefreshAiWidget", s.autoRefreshAiWidget)
             .putBoolean("githubEnabled", s.githubEnabled)

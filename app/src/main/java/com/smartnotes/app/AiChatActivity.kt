@@ -12,12 +12,13 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -25,17 +26,22 @@ import java.util.concurrent.Executors
 class AiChatActivity : AppCompatActivity() {
 
     private lateinit var session: ChatSession
+    private lateinit var outerRoot: LinearLayout
+    private lateinit var topBar: LinearLayout
     private lateinit var titleView: TextView
     private lateinit var modelChip: TextView
     private lateinit var organizerChip: TextView
+    private lateinit var newChatBtn: TextView
     private lateinit var focusBanner: TextView
     private lateinit var messagesScroll: ScrollView
     private lateinit var messagesContainer: LinearLayout
     private lateinit var undoBar: LinearLayout
     private lateinit var undoText: TextView
     private lateinit var undoAction: TextView
+    private lateinit var inputBar: LinearLayout
     private lateinit var inputEt: EditText
-    private lateinit var sendBtn: TextView
+    private lateinit var micBtn: FrameLayout
+    private lateinit var sendBtn: FrameLayout
 
     private var organizerMode = true
     private var focusNoteId: String? = null
@@ -86,7 +92,7 @@ class AiChatActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::modelChip.isInitialized) refreshHeader()
+        if (::titleView.isInitialized) renderAll()
     }
 
     override fun onDestroy() {
@@ -96,6 +102,7 @@ class AiChatActivity : AppCompatActivity() {
     }
 
     private fun dp(v: Int) = ThemeHelper.dp(this, v)
+    private fun pal() = ThemeHelper.palette(this)
 
     private fun createFreshSession(): ChatSession {
         val settings = NotesRepository.loadSettings(this)
@@ -110,67 +117,27 @@ class AiChatActivity : AppCompatActivity() {
     }
 
     private fun buildUi(): LinearLayout {
-        val outer = LinearLayout(this).apply {
+        val p = pal()
+        outerRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ThemeHelper.BG_ROOT)
         }
 
-        // Top bar
-        val top = LinearLayout(this).apply {
+        topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(8), dp(12), dp(6))
+            setPadding(dp(12), dp(10), dp(14), dp(6))
         }
-        top.addView(TextView(this).apply {
-            text = "←"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
-            setOnClickListener { finish() }
-        })
+        outerRoot.addView(topBar)
 
-        val titleCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setPadding(dp(4), 0, dp(4), 0)
-        }
-        titleView = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 17f
-            maxLines = 1
-            setTypeface(null, Typeface.BOLD)
-            setOnClickListener { showChatsSheet() }
-        }
-        modelChip = TextView(this).apply {
-            setTextColor(ThemeHelper.TEXT_SEC)
-            textSize = 12f
-            maxLines = 1
-            setPadding(0, dp(2), 0, 0)
-            setOnClickListener { showQuickProviderPicker() }
-        }
-        titleCol.addView(titleView)
-        titleCol.addView(modelChip)
-        top.addView(titleCol)
-
-        top.addView(ThemeHelper.iconButton(this, "💬") { showChatsSheet() }.apply {
-            contentDescription = "Список чатов"
-        })
-        top.addView(ThemeHelper.iconButton(this, "💾") { saveWholeChatToObsidian() }.apply {
-            contentDescription = "Сохранить чат в заметку и Obsidian"
-        })
-        outer.addView(top)
-
-        // Organizer mode toggle + New chat button
         val subBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(2), dp(16), dp(6))
+            setPadding(dp(16), dp(2), dp(16), dp(8))
         }
         organizerChip = TextView(this).apply {
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
-            setPadding(dp(11), dp(6), dp(11), dp(6))
+            setPadding(dp(12), dp(6), dp(12), dp(6))
             setOnClickListener {
                 organizerMode = !organizerMode
                 refreshHeader()
@@ -184,26 +151,23 @@ class AiChatActivity : AppCompatActivity() {
         }
         subBar.addView(organizerChip)
         subBar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
-        subBar.addView(TextView(this).apply {
+        newChatBtn = TextView(this).apply {
             text = "+ Новый"
             textSize = 12.5f
-            setTextColor(ThemeHelper.TEXT_SEC)
             setTypeface(null, Typeface.BOLD)
-            background = ThemeHelper.pill(this@AiChatActivity, ThemeHelper.BG_CARD, 11, ThemeHelper.BORDER_SUBTLE)
-            setPadding(dp(11), dp(6), dp(11), dp(6))
+            setPadding(dp(12), dp(6), dp(12), dp(6))
             setOnClickListener {
                 focusNoteId = null
                 session = createFreshSession()
                 renderAll()
             }
-        })
-        outer.addView(subBar)
+        }
+        subBar.addView(newChatBtn)
+        outerRoot.addView(subBar)
 
         focusBanner = TextView(this).apply {
             visibility = View.GONE
             textSize = 12f
-            setTextColor(ThemeHelper.TEXT_SEC)
-            background = ThemeHelper.pill(this@AiChatActivity, ThemeHelper.BG_CARD, 10, ThemeHelper.BORDER_SUBTLE)
             setPadding(dp(12), dp(6), dp(12), dp(6))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -218,9 +182,8 @@ class AiChatActivity : AppCompatActivity() {
                 refreshHeader()
             }
         }
-        outer.addView(focusBanner)
+        outerRoot.addView(focusBanner)
 
-        // Messages scroll
         messagesScroll = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
             isVerticalScrollBarEnabled = false
@@ -230,26 +193,23 @@ class AiChatActivity : AppCompatActivity() {
             setPadding(dp(14), dp(6), dp(14), dp(16))
         }
         messagesScroll.addView(messagesContainer)
-        outer.addView(messagesScroll)
+        outerRoot.addView(messagesScroll)
 
-        // Undo bar for bulk organizer changes
         undoBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
-            background = ThemeHelper.pill(this@AiChatActivity, Color.parseColor("#2C2C34"), 14)
             setPadding(dp(16), dp(6), dp(6), dp(6))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                marginStart = dp(12)
-                marginEnd = dp(12)
+                marginStart = dp(16)
+                marginEnd = dp(16)
                 bottomMargin = dp(6)
             }
         }
         undoText = TextView(this).apply {
-            setTextColor(ThemeHelper.TEXT_MAIN)
             textSize = 13.5f
             maxLines = 2
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -259,77 +219,127 @@ class AiChatActivity : AppCompatActivity() {
             textSize = 13.5f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setPadding(dp(14), dp(11), dp(14), dp(11))
         }
         undoBar.addView(undoText)
         undoBar.addView(undoAction)
-        outer.addView(undoBar)
+        outerRoot.addView(undoBar)
 
-        // Input bar
-        val bottom = LinearLayout(this).apply {
+        inputBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.BOTTOM
-            setBackgroundColor(ThemeHelper.BG_BAR)
-            setPadding(dp(10), dp(8), dp(10), dp(10))
+            setPadding(dp(12), dp(8), dp(12), dp(12))
         }
-        bottom.addView(TextView(this).apply {
-            text = "🎤"
-            textSize = 19f
-            gravity = Gravity.CENTER
-            background = ThemeHelper.pill(this@AiChatActivity, ThemeHelper.BG_CARD_ALT, 14)
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(46)).apply { marginEnd = dp(8) }
-            setOnClickListener { startVoiceInput() }
-        })
+        micBtn = ThemeHelper.vectorIconButton(
+            context = this,
+            resId = R.drawable.ic_mic,
+            p = p,
+            sizeDp = 44,
+            iconSizeDp = 19,
+            fillColor = p.card,
+            strokeColor = p.border,
+            iconTint = p.textMain,
+            radiusDp = 22,
+            onClick = { startVoiceInput() }
+        ).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8) }
+        inputBar.addView(micBtn)
+
         inputEt = EditText(this).apply {
-            hint = "Напиши команду базе или спроси совет…"
-            setTextColor(Color.WHITE)
-            setHintTextColor(ThemeHelper.TEXT_MUTED)
+            hint = "Команда базе или вопрос…"
             textSize = 15f
             maxLines = 5
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            background = ThemeHelper.pill(this@AiChatActivity, ThemeHelper.BG_CARD, 16, ThemeHelper.BORDER_SUBTLE)
-            setPadding(dp(14), dp(11), dp(14), dp(11))
+            setPadding(dp(15), dp(11), dp(15), dp(11))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        sendBtn = TextView(this).apply {
-            text = "➤"
-            textSize = 18f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginStart = dp(8) }
+        sendBtn = FrameLayout(this).apply {
+            isClickable = true
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(8) }
+            addView(ThemeHelper.vectorIcon(this@AiChatActivity, R.drawable.ic_send, Color.WHITE, 20).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)
+            })
             setOnClickListener { sendCurrentMessage() }
         }
-        bottom.addView(inputEt)
-        bottom.addView(sendBtn)
-        outer.addView(bottom)
+        inputBar.addView(inputEt)
+        inputBar.addView(sendBtn)
+        outerRoot.addView(inputBar)
 
-        return outer
+        return outerRoot
     }
 
     private fun refreshHeader() {
         val settings = NotesRepository.loadSettings(this)
-        val accent = ThemeHelper.accentColor(settings.accentColor)
-        titleView.text = session.title
-        modelChip.text = "🤖 ${AppSettings.prettyModelName(settings.selectedModel)} · ${settings.protocolEnum().label} ▾"
-        sendBtn.background = ThemeHelper.pill(this, accent, 15)
-        undoAction.setTextColor(accent)
+        val p = pal()
+        ThemeHelper.applyRootBackground(outerRoot, p)
+        ThemeHelper.updateSystemBarIcons(this, outerRoot, p)
+
+        topBar.removeAllViews()
+        topBar.addView(ThemeHelper.vectorIconButton(this, R.drawable.ic_back, p, 42, 20) { finish() }.apply {
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
+        })
+        val titleCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        titleView = TextView(this).apply {
+            text = session.title
+            setTextColor(p.textMain)
+            textSize = 17f
+            maxLines = 1
+            setTypeface(null, Typeface.BOLD)
+            setOnClickListener { showChatsSheet() }
+        }
+        modelChip = TextView(this).apply {
+            text = "${AppSettings.prettyModelName(settings.selectedModel)} · ${settings.protocolEnum().label} ▾"
+            setTextColor(p.textSec)
+            textSize = 12f
+            maxLines = 1
+            setPadding(0, dp(2), 0, 0)
+            setOnClickListener { showQuickProviderPicker() }
+        }
+        titleCol.addView(titleView)
+        titleCol.addView(modelChip)
+        topBar.addView(titleCol)
+
+        topBar.addView(ThemeHelper.vectorIconButton(this, R.drawable.ic_chat, p, 42, 19) { showChatsSheet() }.apply {
+            (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6)
+        })
+        topBar.addView(ThemeHelper.vectorIconButton(this, R.drawable.ic_save, p, 42, 19) { saveWholeChatToObsidian() }.apply {
+            (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8)
+        })
+
+        newChatBtn.setTextColor(p.textSec)
+        newChatBtn.background = ThemeHelper.pill(this, p.card, 14, p.border)
+
+        inputEt.setTextColor(p.textMain)
+        inputEt.setHintTextColor(p.textMuted)
+        inputEt.background = ThemeHelper.pill(this, p.card, 22, p.border)
+        sendBtn.background = ThemeHelper.gradientPill(this, p.accent, p.accent2, 22)
+        micBtn.background = ThemeHelper.pill(this, p.card, 22, p.border)
+        (micBtn.getChildAt(0) as? ImageView)?.setColorFilter(p.textMain)
+
+        undoBar.background = ThemeHelper.pill(this, p.undoBg, 18)
+        undoText.setTextColor(p.undoText)
+        undoAction.setTextColor(p.accent2)
 
         if (organizerMode) {
             organizerChip.text = "⚡ Организатор базы: ВКЛ"
-            organizerChip.setTextColor(Color.WHITE)
-            organizerChip.background = ThemeHelper.pill(this, ThemeHelper.accentTintBg(settings.accentColor), 11, accent)
+            organizerChip.setTextColor(p.accent)
+            organizerChip.background = ThemeHelper.pill(this, p.accentSoftBg, 14, p.accent)
             inputEt.hint = "Перенести дела, заменить везде, спросить совет…"
         } else {
-            organizerChip.text = "💬 Обычный чат"
-            organizerChip.setTextColor(ThemeHelper.TEXT_SEC)
-            organizerChip.background = ThemeHelper.pill(this, ThemeHelper.BG_CARD, 11, ThemeHelper.BORDER_SUBTLE)
+            organizerChip.text = "Обычный чат"
+            organizerChip.setTextColor(p.textSec)
+            organizerChip.background = ThemeHelper.pill(this, p.card, 14, p.border)
             inputEt.hint = "Напиши сообщение нейросети…"
         }
 
         val focused = focusNoteId?.let { NotesRepository.getNoteById(this, it) }
         if (focused != null && organizerMode) {
-            focusBanner.text = "📎 В фокусе заметка «${focused.title}» (видит и всю базу) · ✕"
+            focusBanner.text = "📎 В фокусе: «${focused.title}» (видит и всю базу) · ✕"
+            focusBanner.setTextColor(p.textSec)
+            focusBanner.background = ThemeHelper.pill(this, p.card, 12, p.border)
             focusBanner.visibility = View.VISIBLE
         } else {
             focusBanner.visibility = View.GONE
@@ -340,31 +350,32 @@ class AiChatActivity : AppCompatActivity() {
         refreshHeader()
         messagesContainer.removeAllViews()
         val settings = NotesRepository.loadSettings(this)
-        val accent = ThemeHelper.accentColor(settings.accentColor)
-        val accent2 = ThemeHelper.accentSecondary(settings.accentColor)
+        val p = pal()
 
         if (session.messages.isEmpty()) {
             val box = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(dp(16), dp(24), dp(16), dp(20))
+                setPadding(dp(16), dp(22), dp(16), dp(20))
             }
-            box.addView(TextView(this).apply {
-                text = "⚡"
-                textSize = 40f
-                gravity = Gravity.CENTER
+            box.addView(FrameLayout(this).apply {
+                background = ThemeHelper.gradientPill(this@AiChatActivity, p.accent, p.accent2, 28)
+                layoutParams = LinearLayout.LayoutParams(dp(56), dp(56))
+                addView(ThemeHelper.vectorIcon(this@AiChatActivity, R.drawable.ic_sparkles, Color.WHITE, 26).apply {
+                    layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
+                })
             })
             box.addView(TextView(this).apply {
                 text = "ИИ-организатор всех заметок"
-                setTextColor(Color.WHITE)
-                textSize = 18f
+                setTextColor(p.textMain)
+                textSize = 19f
                 setTypeface(null, Typeface.BOLD)
                 gravity = Gravity.CENTER
-                setPadding(0, dp(8), 0, dp(6))
+                setPadding(0, dp(14), 0, dp(6))
             })
             box.addView(TextView(this).apply {
-                text = "Проси его массово переносить даты, менять текст сразу во всех заметках, наводить порядок в тегах или просто советуйся, как лучше сформулировать мысль. Перед любым изменением он покажет план с кнопкой «Применить» и откатом."
-                setTextColor(ThemeHelper.TEXT_SEC)
+                text = "Проси его массово переносить даты, менять текст сразу во всех заметках, наводить порядок в тегах или просто советуйся, как лучше написать. Перед любым изменением он покажет план с кнопкой «Применить» и откатом."
+                setTextColor(p.textSec)
                 textSize = 13.5f
                 gravity = Gravity.CENTER
             })
@@ -388,23 +399,19 @@ class AiChatActivity : AppCompatActivity() {
             starters.forEach { prompt ->
                 val isTemplate = prompt.endsWith(": ")
                 box.addView(TextView(this).apply {
-                    text = "✦  $prompt"
-                    setTextColor(ThemeHelper.TEXT_MAIN)
+                    text = prompt
+                    setTextColor(p.textMain)
                     textSize = 13.5f
-                    background = ThemeHelper.pill(this@AiChatActivity, ThemeHelper.BG_CARD, 14, ThemeHelper.BORDER_SUBTLE)
-                    setPadding(dp(14), dp(11), dp(14), dp(11))
+                    background = ThemeHelper.pill(this@AiChatActivity, p.card, 18, p.border)
+                    setPadding(dp(16), dp(12), dp(16), dp(12))
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { topMargin = dp(8) }
+                    ).apply { topMargin = dp(9) }
                     setOnClickListener {
                         inputEt.setText(prompt)
                         inputEt.setSelection(prompt.length)
-                        if (!isTemplate) {
-                            sendCurrentMessage()
-                        } else {
-                            inputEt.requestFocus()
-                        }
+                        if (!isTemplate) sendCurrentMessage() else inputEt.requestFocus()
                     }
                 })
             }
@@ -427,26 +434,27 @@ class AiChatActivity : AppCompatActivity() {
                     setTextColor(Color.WHITE)
                     textSize = 15f
                     setTextIsSelectable(true)
-                    background = ThemeHelper.gradientPill(this@AiChatActivity, accent, accent2, 18)
-                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                    background = ThemeHelper.gradientPill(this@AiChatActivity, p.accent, p.accent2, 22)
+                    setPadding(dp(16), dp(11), dp(16), dp(11))
                     maxWidth = (resources.displayMetrics.widthPixels * 0.82f).toInt()
                 })
                 messagesContainer.addView(wrap)
             } else {
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = ThemeHelper.pill(this@AiChatActivity, ThemeHelper.BG_CARD, 18, ThemeHelper.BORDER_SUBTLE)
-                    setPadding(dp(14), dp(12), dp(14), dp(10))
+                    background = ThemeHelper.pill(this@AiChatActivity, p.card, 22, p.border)
+                    elevation = if (p.isLight) dp(1).toFloat() else 0f
+                    setPadding(dp(16), dp(13), dp(16), dp(11))
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply {
-                        marginEnd = dp(12)
+                        marginEnd = dp(10)
                         bottomMargin = dp(12)
                     }
                 }
                 val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                MarkdownRenderer.renderInto(this, body, msg.text, accent, { _, _ -> }) { targetTitle ->
+                MarkdownRenderer.renderInto(this, body, msg.text, p.accent, { _, _ -> }) { targetTitle ->
                     val found = NotesRepository.findNoteByTitle(this, targetTitle)
                     if (found != null) {
                         startActivity(Intent(this, NoteDetailActivity::class.java).putExtra(MainActivity.EXTRA_NOTE_ID, found.id))
@@ -456,36 +464,36 @@ class AiChatActivity : AppCompatActivity() {
                 }
                 card.addView(body)
 
-                // Proposed vault actions card!
                 val actions = VaultAction.listFromJson(msg.actionsJson)
                 if (actions.isNotEmpty()) {
                     val planBox = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         background = ThemeHelper.pill(
                             this@AiChatActivity,
-                            if (msg.applied) Color.parseColor("#132419") else ThemeHelper.accentTintBg(settings.accentColor),
-                            14,
-                            if (msg.applied) ThemeHelper.SUCCESS else accent
+                            if (msg.applied) p.successBg else p.accentSoftBg,
+                            18,
+                            if (msg.applied) p.success else p.accent
                         )
-                        setPadding(dp(12), dp(10), dp(12), dp(10))
+                        setPadding(dp(14), dp(12), dp(14), dp(12))
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
                             LinearLayout.LayoutParams.WRAP_CONTENT
                         ).apply { topMargin = dp(10) }
                     }
                     planBox.addView(TextView(this).apply {
-                        text = if (msg.applied) "✓  ИЗМЕНЕНИЯ ПРИМЕНЕНЫ" else "⚡  ПЛАН ИЗМЕНЕНИЙ (${actions.size})"
-                        setTextColor(if (msg.applied) ThemeHelper.SUCCESS else accent)
+                        text = if (msg.applied) "✓ ИЗМЕНЕНИЯ ПРИМЕНЕНЫ" else "ПЛАН ИЗМЕНЕНИЙ (${actions.size})"
+                        setTextColor(if (msg.applied) p.success else p.accent)
                         textSize = 11.5f
                         setTypeface(null, Typeface.BOLD)
+                        letterSpacing = 0.04f
                         setPadding(0, 0, 0, dp(6))
                     })
 
                     actions.forEach { act ->
                         planBox.addView(TextView(this).apply {
                             text = VaultOrganizer.previewActionLine(this@AiChatActivity, act)
-                            setTextColor(Color.WHITE)
-                            textSize = 13f
+                            setTextColor(p.textMain)
+                            textSize = 13.5f
                             setPadding(0, dp(2), 0, dp(3))
                         })
                     }
@@ -494,24 +502,24 @@ class AiChatActivity : AppCompatActivity() {
                         if (msg.appliedSummary.isNotBlank()) {
                             planBox.addView(TextView(this).apply {
                                 text = msg.appliedSummary
-                                setTextColor(ThemeHelper.TEXT_SEC)
+                                setTextColor(p.textSec)
                                 textSize = 12f
                                 setPadding(0, dp(4), 0, 0)
                             })
                         }
                     } else {
                         planBox.addView(TextView(this).apply {
-                            text = "✓  Применить к заметкам"
+                            text = "Применить к заметкам"
                             gravity = Gravity.CENTER
                             setTextColor(Color.WHITE)
                             textSize = 14f
                             setTypeface(null, Typeface.BOLD)
-                            background = ThemeHelper.gradientPill(this@AiChatActivity, accent, accent2, 12)
-                            setPadding(dp(12), dp(11), dp(12), dp(11))
+                            background = ThemeHelper.gradientPill(this@AiChatActivity, p.accent, p.accent2, 16)
+                            setPadding(dp(12), dp(12), dp(12), dp(12))
                             layoutParams = LinearLayout.LayoutParams(
                                 LinearLayout.LayoutParams.MATCH_PARENT,
                                 LinearLayout.LayoutParams.WRAP_CONTENT
-                            ).apply { topMargin = dp(8) }
+                            ).apply { topMargin = dp(10) }
                             setOnClickListener { v ->
                                 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 applyOrganizerActions(msgIdx, actions)
@@ -523,26 +531,26 @@ class AiChatActivity : AppCompatActivity() {
 
                 val actionsRow = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    setPadding(0, dp(8), 0, 0)
+                    setPadding(0, dp(10), 0, 0)
                 }
                 fun miniAction(label: String, onClick: () -> Unit) = TextView(this).apply {
                     text = label
                     textSize = 11.5f
-                    setTextColor(ThemeHelper.TEXT_SEC)
+                    setTextColor(p.textSec)
                     setTypeface(null, Typeface.BOLD)
-                    background = ThemeHelper.pill(this@AiChatActivity, ThemeHelper.BG_CARD_ALT, 9)
-                    setPadding(dp(9), dp(5), dp(9), dp(5))
+                    background = ThemeHelper.pill(this@AiChatActivity, p.cardAlt, 11)
+                    setPadding(dp(10), dp(5), dp(10), dp(5))
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply { marginEnd = dp(6) }
                     setOnClickListener { onClick() }
                 }
-                actionsRow.addView(miniAction("📝 В заметку") { saveSingleMessageAsNote(msg.text) })
-                actionsRow.addView(miniAction("📋 Копия") {
+                actionsRow.addView(miniAction("В заметку") { saveSingleMessageAsNote(msg.text) })
+                actionsRow.addView(miniAction("Копия") {
                     ShareHelper.copyToClipboard(this, "Ответ ИИ", msg.text)
                 })
-                actionsRow.addView(miniAction("📤 Поделиться") {
+                actionsRow.addView(miniAction("Поделиться") {
                     val intent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, msg.text)
@@ -561,7 +569,7 @@ class AiChatActivity : AppCompatActivity() {
                 } else {
                     "⏳  ${AppSettings.prettyModelName(settings.selectedModel)} печатает…"
                 }
-                setTextColor(ThemeHelper.WARNING)
+                setTextColor(p.warning)
                 textSize = 13.5f
                 setPadding(dp(6), dp(4), dp(6), dp(8))
             })
@@ -585,7 +593,6 @@ class AiChatActivity : AppCompatActivity() {
         }
         renderAll()
 
-        // Background sync affected notes to Obsidian / GitHub
         val settings = NotesRepository.loadSettings(this)
         if (result.affectedNotes.isNotEmpty() && (settings.githubEnabled || settings.localFolderUri.isNotBlank())) {
             val snaps = result.affectedNotes.map { it.deepCopy() }
@@ -632,7 +639,7 @@ class AiChatActivity : AppCompatActivity() {
 
         val settings = NotesRepository.loadSettings(this)
         if (!settings.hasApiKey()) {
-            AlertDialog.Builder(this)
+            ThemeHelper.dialogBuilder(this)
                 .setTitle("Нужен API-ключ")
                 .setMessage("Укажи адрес API и ключ в настройках, чтобы пользоваться ИИ-организатором.")
                 .setPositiveButton("Настройки") { _, _ ->
@@ -690,7 +697,7 @@ class AiChatActivity : AppCompatActivity() {
                     busy = false
                     sendBtn.alpha = 1f
                     renderAll()
-                    AlertDialog.Builder(this)
+                    ThemeHelper.dialogBuilder(this)
                         .setTitle("Ошибка API")
                         .setMessage(e.message ?: "Не удалось получить ответ")
                         .setPositiveButton("OK", null)
@@ -793,21 +800,21 @@ class AiChatActivity : AppCompatActivity() {
         val settings = NotesRepository.loadSettings(this)
         val sheet = ActionSheet(this, "Модель и API-профиль")
         if (settings.profiles.isNotEmpty()) {
-            settings.profiles.forEach { p ->
-                val active = p.id == settings.activeProfileId
+            settings.profiles.forEach { prof ->
+                val active = prof.id == settings.activeProfileId
                 sheet.item(
                     if (active) "✓" else "⚡",
-                    p.name,
-                    "${p.model} · ${ApiProtocol.fromKey(p.protocol).label}"
+                    prof.name,
+                    "${prof.model} · ${ApiProtocol.fromKey(prof.protocol).label}"
                 ) {
-                    settings.activeProfileId = p.id
-                    settings.apiProtocol = p.protocol
-                    settings.apiBaseUrl = p.baseUrl
-                    settings.apiKey = p.apiKey
-                    settings.selectedModel = p.model
+                    settings.activeProfileId = prof.id
+                    settings.apiProtocol = prof.protocol
+                    settings.apiBaseUrl = prof.baseUrl
+                    settings.apiKey = prof.apiKey
+                    settings.selectedModel = prof.model
                     NotesRepository.saveSettings(this, settings)
                     refreshHeader()
-                    Toast.makeText(this, "Профиль: ${p.name}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Профиль: ${prof.name}", Toast.LENGTH_SHORT).show()
                 }
             }
         }

@@ -19,7 +19,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import java.text.SimpleDateFormat
@@ -33,6 +32,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var settings: AppSettings
     private lateinit var scroll: ScrollView
     private lateinit var backupCard: LinearLayout
+    private lateinit var themeCardsRow: LinearLayout
     private lateinit var profilesRow: LinearLayout
     private lateinit var protocolRow: LinearLayout
     private lateinit var protocolHintView: TextView
@@ -119,6 +119,7 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(ui)
         ThemeHelper.applySystemInsets(this, ui)
         ThemeHelper.autoRipples(ui)
+        renderThemeCards()
         renderProfiles()
         renderProtocols()
         renderPresets()
@@ -144,40 +145,42 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun dp(v: Int) = ThemeHelper.dp(this, v)
+    private fun pal() = ThemeHelper.paletteFor(settings.uiTheme, settings.accentColor)
 
-    private fun card(): LinearLayout = LinearLayout(this).apply {
+    private fun card(p: ThemePalette): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = ThemeHelper.pill(this@SettingsActivity, ThemeHelper.BG_CARD, 18, ThemeHelper.BORDER_SUBTLE)
-        setPadding(dp(14), dp(14), dp(14), dp(14))
+        background = ThemeHelper.pill(this@SettingsActivity, p.card, 22, p.border)
+        elevation = if (p.isLight) dp(1).toFloat() else 0f
+        setPadding(dp(16), dp(15), dp(16), dp(15))
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(14) }
     }
 
-    private fun darkInput(hintText: String, value: String, password: Boolean = false): EditText = EditText(this).apply {
+    private fun styledInput(p: ThemePalette, hintText: String, value: String, password: Boolean = false): EditText = EditText(this).apply {
         hint = hintText
         setText(value)
-        setTextColor(Color.WHITE)
-        setHintTextColor(ThemeHelper.TEXT_MUTED)
+        setTextColor(p.textMain)
+        setHintTextColor(p.textMuted)
         textSize = 14f
         if (password) {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
         }
-        background = ThemeHelper.pill(this@SettingsActivity, ThemeHelper.BG_INPUT, 12)
-        setPadding(dp(12), dp(10), dp(12), dp(10))
+        background = ThemeHelper.pill(this@SettingsActivity, p.input, 14)
+        setPadding(dp(13), dp(11), dp(13), dp(11))
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(8) }
     }
 
-    private fun actionBtn(label: String, textColor: Int = Color.WHITE, onClick: () -> Unit): Button = Button(this).apply {
+    private fun actionBtn(p: ThemePalette, label: String, textColor: Int = p.textMain, onClick: () -> Unit): Button = Button(this).apply {
         text = label
         isAllCaps = false
         setTextColor(textColor)
-        textSize = 13f
-        background = ThemeHelper.pill(this@SettingsActivity, ThemeHelper.BG_CARD_ALT, 12)
+        textSize = 13.5f
+        background = ThemeHelper.pill(this@SettingsActivity, p.cardAlt, 14)
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             dp(46)
@@ -186,35 +189,33 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun buildUi(): LinearLayout {
+        val p = pal()
         val outer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ThemeHelper.BG_ROOT)
         }
+        ThemeHelper.applyRootBackground(outer, p)
 
         val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(8), dp(16), dp(8))
+            setPadding(dp(12), dp(10), dp(16), dp(8))
         }
-        topRow.addView(TextView(this).apply {
-            text = "←"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-            setOnClickListener { finish() }
+        topRow.addView(ThemeHelper.vectorIconButton(this, R.drawable.ic_back, p, 42, 20) { finish() }.apply {
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(10)
         })
         topRow.addView(TextView(this).apply {
             text = "Настройки"
-            setTextColor(Color.WHITE)
+            setTextColor(p.textMain)
             textSize = 22f
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         topRow.addView(TextView(this).apply {
             text = "v${UpdateManager.currentVersionName(this@SettingsActivity)}"
-            setTextColor(ThemeHelper.TEXT_MUTED)
+            setTextColor(p.textMuted)
             textSize = 12.5f
+            background = ThemeHelper.pill(this@SettingsActivity, p.card, 10, p.border)
+            setPadding(dp(9), dp(4), dp(9), dp(4))
         })
         outer.addView(topRow)
 
@@ -227,17 +228,45 @@ class SettingsActivity : AppCompatActivity() {
             setPadding(dp(16), dp(4), dp(16), dp(24))
         }
 
-        // 1. Universal AI API + Saved Profiles card
-        val aiCard = card()
+        // 1. Visual Theme & Accent Card (right at the top!)
+        val styleCard = card(p)
+        styleCard.addView(TextView(this).apply {
+            text = "Внешний вид"
+            setTextColor(p.textMain)
+            textSize = 16.5f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, dp(10))
+        })
+        themeCardsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(14) }
+        }
+        styleCard.addView(themeCardsRow)
+
+        styleCard.addView(TextView(this).apply {
+            text = "Цвет акцента:"
+            setTextColor(p.textSec)
+            textSize = 12.5f
+            setPadding(0, 0, 0, dp(8))
+        })
+        accentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        styleCard.addView(accentRow)
+        root.addView(styleCard)
+
+        // 2. Universal AI API + Saved Profiles card
+        val aiCard = card(p)
         aiCard.addView(TextView(this).apply {
             text = "Нейросети и любой API"
-            setTextColor(Color.WHITE)
-            textSize = 16f
+            setTextColor(p.textMain)
+            textSize = 16.5f
             setTypeface(null, Typeface.BOLD)
         })
         aiCard.addView(TextView(this).apply {
             text = "Вставь любой OpenAI-совместимый URL, прямой ключ Gemini или Claude. Можно сохранить профили для быстрого переключения."
-            setTextColor(ThemeHelper.TEXT_SEC)
+            setTextColor(p.textSec)
             textSize = 12.5f
             setPadding(0, dp(4), 0, dp(8))
         })
@@ -263,7 +292,7 @@ class SettingsActivity : AppCompatActivity() {
         aiCard.addView(protocolRow)
 
         protocolHintView = TextView(this).apply {
-            setTextColor(ThemeHelper.TEXT_MUTED)
+            setTextColor(p.textMuted)
             textSize = 11.5f
             setPadding(dp(2), dp(2), dp(2), dp(4))
         }
@@ -277,16 +306,16 @@ class SettingsActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) {}
         }
 
-        baseUrlEt = darkInput("Адрес API (полный URL или базовый)", settings.apiBaseUrl).apply {
+        baseUrlEt = styledInput(p, "Адрес API (полный URL или базовый)", settings.apiBaseUrl).apply {
             addTextChangedListener(previewWatcher)
         }
         resolvedUrlView = TextView(this).apply {
-            setTextColor(ThemeHelper.TEXT_MUTED)
+            setTextColor(p.textMuted)
             textSize = 11f
             setPadding(dp(4), dp(4), dp(4), 0)
         }
-        apiKeyEt = darkInput("API-ключ (sk-... / AIza...)", settings.apiKey, password = true)
-        modelEt = darkInput("ID модели (можно вписать вручную любую)", settings.selectedModel).apply {
+        apiKeyEt = styledInput(p, "API-ключ (sk-... / AIza...)", settings.apiKey, password = true)
+        modelEt = styledInput(p, "ID модели (можно вписать вручную любую)", settings.selectedModel).apply {
             addTextChangedListener(previewWatcher)
         }
         aiCard.addView(baseUrlEt)
@@ -296,7 +325,7 @@ class SettingsActivity : AppCompatActivity() {
 
         aiCard.addView(TextView(this).apply {
             text = "Быстрый выбор модели (или впиши свою выше):"
-            setTextColor(ThemeHelper.TEXT_SEC)
+            setTextColor(p.textSec)
             textSize = 12f
             setPadding(0, dp(10), 0, dp(6))
         })
@@ -318,25 +347,25 @@ class SettingsActivity : AppCompatActivity() {
         aiBtnRow.addView(Button(this).apply {
             text = "📡 Модели API"
             isAllCaps = false
-            setTextColor(Color.WHITE)
+            setTextColor(p.textMain)
             textSize = 13f
-            background = ThemeHelper.pill(this@SettingsActivity, ThemeHelper.BG_CARD_ALT, 12)
+            background = ThemeHelper.pill(this@SettingsActivity, p.cardAlt, 14)
             layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(8) }
             setOnClickListener { loadLiveModelsFromApi() }
         })
         aiBtnRow.addView(Button(this).apply {
             text = "⚡ Тест API"
             isAllCaps = false
-            setTextColor(Color.WHITE)
+            setTextColor(p.textMain)
             textSize = 13f
-            background = ThemeHelper.pill(this@SettingsActivity, ThemeHelper.BG_CARD_ALT, 12)
+            background = ThemeHelper.pill(this@SettingsActivity, p.cardAlt, 14)
             layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
             setOnClickListener { runConnectionTest() }
         })
         aiCard.addView(aiBtnRow)
 
         testResultView = TextView(this).apply {
-            setTextColor(ThemeHelper.SUCCESS)
+            setTextColor(p.success)
             textSize = 12.5f
             setPadding(0, dp(6), 0, 0)
         }
@@ -353,12 +382,12 @@ class SettingsActivity : AppCompatActivity() {
         }
         autoCol.addView(TextView(this).apply {
             text = "Автообновление ИИ-виджета"
-            setTextColor(Color.WHITE)
+            setTextColor(p.textMain)
             textSize = 14f
         })
         autoCol.addView(TextView(this).apply {
             text = "Пересобирать ИИ-сводку дня после каждой новой заметки"
-            setTextColor(ThemeHelper.TEXT_SEC)
+            setTextColor(p.textSec)
             textSize = 12f
         })
         autoBriefSwitch = SwitchCompat(this).apply { isChecked = settings.autoRefreshAiWidget }
@@ -367,29 +396,16 @@ class SettingsActivity : AppCompatActivity() {
         aiCard.addView(autoRow)
         root.addView(aiCard)
 
-        // 2. Design & Accent color card
-        val styleCard = card()
-        styleCard.addView(TextView(this).apply {
-            text = "Цвет акцента (приложение + виджеты)"
-            setTextColor(Color.WHITE)
-            textSize = 15.5f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, 0, 0, dp(10))
-        })
-        accentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        styleCard.addView(accentRow)
-        root.addView(styleCard)
-
         // 3. Obsidian & GitHub Two-Way Sync card
-        val syncCard = card()
+        val syncCard = card(p)
         val ghTop = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         ghTop.addView(TextView(this).apply {
             text = "Синк с Obsidian и GitHub"
-            setTextColor(Color.WHITE)
-            textSize = 15.5f
+            setTextColor(p.textMain)
+            textSize = 16f
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -397,15 +413,15 @@ class SettingsActivity : AppCompatActivity() {
         ghTop.addView(ghEnabledSwitch)
         syncCard.addView(ghTop)
 
-        ghRepoEt = darkInput("Репозиторий заметок (логин/notes)", settings.githubRepo)
-        ghTokenEt = darkInput("GitHub Token (Contents: Read & Write)", settings.githubToken, password = true)
-        ghFolderEt = darkInput("Папка в репо (Inbox)", settings.githubFolder)
+        ghRepoEt = styledInput(p, "Репозиторий заметок (логин/notes)", settings.githubRepo)
+        ghTokenEt = styledInput(p, "GitHub Token (Contents: Read & Write)", settings.githubToken, password = true)
+        ghFolderEt = styledInput(p, "Папка в репо (Inbox)", settings.githubFolder)
         syncCard.addView(ghRepoEt)
         syncCard.addView(ghTokenEt)
         syncCard.addView(ghFolderEt)
 
         localFolderStatus = TextView(this).apply {
-            setTextColor(ThemeHelper.TEXT_SEC)
+            setTextColor(p.textSec)
             textSize = 12f
             setPadding(0, dp(12), 0, dp(6))
         }
@@ -415,18 +431,18 @@ class SettingsActivity : AppCompatActivity() {
         folderRow.addView(Button(this).apply {
             text = "📁 Выбрать папку Obsidian"
             isAllCaps = false
-            setTextColor(Color.WHITE)
+            setTextColor(p.textMain)
             textSize = 13f
-            background = ThemeHelper.pill(this@SettingsActivity, ThemeHelper.BG_CARD_ALT, 12)
+            background = ThemeHelper.pill(this@SettingsActivity, p.cardAlt, 14)
             layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(8) }
             setOnClickListener { folderPicker.launch(null) }
         })
         folderRow.addView(Button(this).apply {
             text = "Сброс"
             isAllCaps = false
-            setTextColor(ThemeHelper.DANGER)
+            setTextColor(p.danger)
             textSize = 13f
-            background = ThemeHelper.pill(this@SettingsActivity, ThemeHelper.BG_CARD_ALT, 12)
+            background = ThemeHelper.pill(this@SettingsActivity, p.cardAlt, 14)
             layoutParams = LinearLayout.LayoutParams(dp(80), dp(46))
             setOnClickListener {
                 settings.localFolderUri = ""
@@ -446,25 +462,25 @@ class SettingsActivity : AppCompatActivity() {
         bulkRow.addView(Button(this).apply {
             text = "⬆ Выгрузить все"
             isAllCaps = false
-            setTextColor(Color.WHITE)
+            setTextColor(p.textMain)
             textSize = 13f
-            background = ThemeHelper.pill(this@SettingsActivity, ThemeHelper.BG_CARD_ALT, 12)
+            background = ThemeHelper.pill(this@SettingsActivity, p.cardAlt, 14)
             layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(8) }
             setOnClickListener { runBulkPush() }
         })
         bulkRow.addView(Button(this).apply {
             text = "⬇ Из Obsidian"
             isAllCaps = false
-            setTextColor(Color.WHITE)
+            setTextColor(p.textMain)
             textSize = 13f
-            background = ThemeHelper.pill(this@SettingsActivity, ThemeHelper.BG_CARD_ALT, 12)
+            background = ThemeHelper.pill(this@SettingsActivity, p.cardAlt, 14)
             layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
             setOnClickListener { runPullFromObsidian() }
         })
         syncCard.addView(bulkRow)
 
         syncStatusView = TextView(this).apply {
-            setTextColor(ThemeHelper.TEXT_SEC)
+            setTextColor(p.textSec)
             textSize = 12f
             setPadding(0, dp(6), 0, 0)
         }
@@ -472,24 +488,24 @@ class SettingsActivity : AppCompatActivity() {
         root.addView(syncCard)
 
         // 4. In-App Updates (GitHub Releases) card
-        val updCard = card()
+        val updCard = card(p)
         updCard.addView(TextView(this).apply {
-            text = "Обновления приложения (GitHub Releases)"
-            setTextColor(Color.WHITE)
-            textSize = 15.5f
+            text = "Обновления (GitHub Releases)"
+            setTextColor(p.textMain)
+            textSize = 16f
             setTypeface(null, Typeface.BOLD)
         })
         updCard.addView(TextView(this).apply {
-            text = "Укажи репозиторий сборки SmartNotes — при выходе тега v5.1+ прямо на главном экране появится красивая карточка обновления."
-            setTextColor(ThemeHelper.TEXT_SEC)
+            text = "Укажи репозиторий сборки SmartNotes — при выходе новой версии на главном экране появится карточка обновления."
+            setTextColor(p.textSec)
             textSize = 12f
             setPadding(0, dp(4), 0, dp(2))
         })
-        updateRepoEt = darkInput("Репозиторий приложения (например: swich/smartnotes)", settings.updateRepo)
+        updateRepoEt = styledInput(p, "Репозиторий (например: swich/smartnotes)", settings.updateRepo)
         updCard.addView(updateRepoEt)
-        updCard.addView(actionBtn("🚀 Проверить обновления сейчас") { checkUpdatesNow() })
+        updCard.addView(actionBtn(p, "🚀 Проверить обновления сейчас") { checkUpdatesNow() })
         updateStatusView = TextView(this).apply {
-            setTextColor(ThemeHelper.TEXT_SEC)
+            setTextColor(p.textSec)
             textSize = 12f
             setPadding(0, dp(6), 0, 0)
         }
@@ -497,31 +513,31 @@ class SettingsActivity : AppCompatActivity() {
         root.addView(updCard)
 
         // 5. Backup & Restore card
-        backupCard = card()
+        backupCard = card(p)
         backupCard.addView(TextView(this).apply {
             text = "Резервная копия и данные"
-            setTextColor(Color.WHITE)
-            textSize = 15.5f
+            setTextColor(p.textMain)
+            textSize = 16f
             setTypeface(null, Typeface.BOLD)
         })
         backupStatusView = TextView(this).apply {
-            setTextColor(ThemeHelper.TEXT_SEC)
+            setTextColor(p.textSec)
             textSize = 12.5f
             setPadding(0, dp(4), 0, dp(4))
         }
         backupCard.addView(backupStatusView)
 
-        backupCard.addView(actionBtn("💾 Сохранить копию в файл (.json)") {
+        backupCard.addView(actionBtn(p, "💾 Сохранить копию в файл (.json)") {
             val stamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
             saveBackupLauncher.launch("SmartNotes-backup-$stamp.json")
         })
-        backupCard.addView(actionBtn("📤 Отправить копию (Telegram / Диск)") {
+        backupCard.addView(actionBtn(p, "📤 Отправить копию (Telegram / Диск)") {
             ShareHelper.shareBackupJsonFile(this, NotesRepository.exportBackupJson(this))
         })
-        backupCard.addView(actionBtn("📥 Восстановить из копии (.json)") {
+        backupCard.addView(actionBtn(p, "📥 Восстановить из копии (.json)") {
             restoreBackupLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
         })
-        backupCard.addView(actionBtn("🗑 Открыть корзину") {
+        backupCard.addView(actionBtn(p, "🗑 Открыть корзину") {
             startActivity(Intent(this, TrashActivity::class.java))
         })
         root.addView(backupCard)
@@ -530,8 +546,8 @@ class SettingsActivity : AppCompatActivity() {
         outer.addView(scroll)
 
         val footer = LinearLayout(this).apply {
-            setBackgroundColor(ThemeHelper.BG_BAR)
-            setPadding(dp(16), dp(10), dp(16), dp(10))
+            setBackgroundColor(p.barBg)
+            setPadding(dp(16), dp(10), dp(16), dp(12))
         }
         saveBtn = Button(this).apply {
             text = "Сохранить настройки"
@@ -557,23 +573,77 @@ class SettingsActivity : AppCompatActivity() {
         return outer
     }
 
+    private fun renderThemeCards() {
+        themeCardsRow.removeAllViews()
+        val activePal = pal()
+
+        ThemeHelper.uiThemes.forEachIndexed { idx, (key, title, _) ->
+            val preview = ThemeHelper.paletteFor(key, settings.accentColor)
+            val selected = settings.uiTheme == key
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                background = ThemeHelper.gradientPill(
+                    this@SettingsActivity,
+                    preview.bgTop,
+                    preview.bgBottom,
+                    18,
+                    if (selected) activePal.accent else preview.border,
+                    if (selected) 2 else 1
+                )
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx < ThemeHelper.uiThemes.lastIndex) marginEnd = dp(8)
+                }
+                setOnClickListener {
+                    if (settings.uiTheme == key) return@setOnClickListener
+                    collectInputs()
+                    settings.uiTheme = key
+                    NotesRepository.saveSettings(this@SettingsActivity, settings)
+                    recreate()
+                }
+            }
+            // Mini UI preview swatch
+            box.addView(View(this).apply {
+                background = ThemeHelper.pill(
+                    this@SettingsActivity,
+                    if (preview.isLight) Color.parseColor("#FDF1CE") else preview.card,
+                    8,
+                    preview.border
+                )
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(22)).apply {
+                    bottomMargin = dp(6)
+                }
+            })
+            box.addView(TextView(this).apply {
+                text = title
+                textSize = 11.5f
+                maxLines = 1
+                gravity = Gravity.CENTER
+                setTextColor(preview.textMain)
+                setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+            })
+            themeCardsRow.addView(box)
+        }
+    }
+
     private fun renderProfiles() {
         profilesRow.removeAllViews()
-        val accent = ThemeHelper.accentColor(settings.accentColor)
+        val p = pal()
 
         settings.profiles.forEach { profile ->
             val active = profile.id == settings.activeProfileId
             profilesRow.addView(TextView(this).apply {
                 text = (if (active) "✓ " else "⚡ ") + profile.name
                 textSize = 12.5f
-                setTextColor(if (active) Color.WHITE else ThemeHelper.TEXT_SEC)
+                setTextColor(if (active) Color.WHITE else p.textSec)
                 setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
                 background = ThemeHelper.pill(
                     this@SettingsActivity,
-                    if (active) accent else ThemeHelper.BG_CARD_ALT,
-                    11
+                    if (active) p.accent else p.cardAlt,
+                    13
                 )
-                setPadding(dp(11), dp(7), dp(11), dp(7))
+                setPadding(dp(12), dp(7), dp(12), dp(7))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -594,7 +664,7 @@ class SettingsActivity : AppCompatActivity() {
                     updateResolvedUrlPreview()
                 }
                 setOnLongClickListener {
-                    AlertDialog.Builder(this@SettingsActivity)
+                    ThemeHelper.dialogBuilder(this@SettingsActivity)
                         .setTitle("Удалить профиль «${profile.name}»?")
                         .setPositiveButton("Удалить") { _, _ ->
                             settings.profiles.removeAll { it.id == profile.id }
@@ -612,10 +682,10 @@ class SettingsActivity : AppCompatActivity() {
         profilesRow.addView(TextView(this).apply {
             text = "+ Сохранить профиль"
             textSize = 12.5f
-            setTextColor(accent)
+            setTextColor(p.accent)
             setTypeface(null, Typeface.BOLD)
-            background = ThemeHelper.pill(this@SettingsActivity, ThemeHelper.BG_INPUT, 11, accent)
-            setPadding(dp(11), dp(7), dp(11), dp(7))
+            background = ThemeHelper.pill(this@SettingsActivity, p.accentSoftBg, 13, p.accent)
+            setPadding(dp(12), dp(7), dp(12), dp(7))
             setOnClickListener { showSaveProfileDialog() }
         })
     }
@@ -625,7 +695,7 @@ class SettingsActivity : AppCompatActivity() {
         val et = EditText(this).apply {
             hint = "Например: OpenRouter, Gemini, Новый шлюз"
         }
-        AlertDialog.Builder(this)
+        ThemeHelper.dialogBuilder(this)
             .setTitle("Сохранить текущий API как профиль")
             .setView(ThemeHelper.dialogInput(this, et))
             .setPositiveButton("Сохранить") { _, _ ->
@@ -650,7 +720,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun renderProtocols() {
         protocolRow.removeAllViews()
-        val accent = ThemeHelper.accentColor(settings.accentColor)
+        val p = pal()
         val cur = settings.protocolEnum()
         protocolHintView.text = cur.hint
 
@@ -660,12 +730,12 @@ class SettingsActivity : AppCompatActivity() {
                 text = proto.label
                 gravity = Gravity.CENTER
                 textSize = 12f
-                setTextColor(if (selected) Color.WHITE else ThemeHelper.TEXT_SEC)
+                setTextColor(if (selected) Color.WHITE else p.textSec)
                 setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
                 background = ThemeHelper.pill(
                     this@SettingsActivity,
-                    if (selected) accent else ThemeHelper.BG_CARD_ALT,
-                    11
+                    if (selected) p.accent else p.cardAlt,
+                    12
                 )
                 setPadding(dp(6), dp(9), dp(6), dp(9))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -703,7 +773,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun renderPresets() {
         presetsRow.removeAllViews()
-        val accent = ThemeHelper.accentColor(settings.accentColor)
+        val p = pal()
         val cur = modelEt.text.toString().trim()
 
         val allChoices = linkedMapOf<String, String>()
@@ -715,14 +785,14 @@ class SettingsActivity : AppCompatActivity() {
             presetsRow.addView(TextView(this).apply {
                 text = label
                 textSize = 12.5f
-                setTextColor(if (selected) Color.WHITE else ThemeHelper.TEXT_SEC)
+                setTextColor(if (selected) Color.WHITE else p.textSec)
                 setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
                 background = ThemeHelper.pill(
                     this@SettingsActivity,
-                    if (selected) accent else ThemeHelper.BG_CARD_ALT,
-                    11
+                    if (selected) p.accent else p.cardAlt,
+                    12
                 )
-                setPadding(dp(11), dp(8), dp(11), dp(8))
+                setPadding(dp(12), dp(8), dp(12), dp(8))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -739,23 +809,29 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun renderAccentPicker() {
         accentRow.removeAllViews()
-        val activeAccent = ThemeHelper.accentColor(settings.accentColor)
-        saveBtn.background = ThemeHelper.gradientPill(this, activeAccent, ThemeHelper.accentSecondary(settings.accentColor), 16)
+        val p = pal()
+        saveBtn.background = ThemeHelper.gradientPill(this, p.accent, p.accent2, 20)
 
         for ((key, _) in ThemeHelper.accentChoices) {
             val col = ThemeHelper.accentColor(key)
             val sel = settings.accentColor == key
-            accentRow.addView(View(this).apply {
+            accentRow.addView(TextView(this).apply {
+                text = if (sel) "✓" else ""
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                textSize = 15f
+                setTypeface(null, Typeface.BOLD)
                 background = ThemeHelper.pill(
                     this@SettingsActivity,
                     col,
-                    20,
-                    if (sel) Color.WHITE else 0,
+                    21,
+                    if (sel) p.textMain else 0,
                     2
                 )
                 layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) }
                 setOnClickListener {
                     settings.accentColor = key
+                    renderThemeCards()
                     renderAccentPicker()
                     renderProfiles()
                     renderProtocols()
@@ -793,7 +869,8 @@ class SettingsActivity : AppCompatActivity() {
     private fun runBulkPush() {
         collectInputs()
         NotesRepository.saveSettings(this, settings)
-        syncStatusView.setTextColor(ThemeHelper.WARNING)
+        val p = pal()
+        syncStatusView.setTextColor(p.warning)
         syncStatusView.text = "Выгружаю все заметки…"
         executor.execute {
             try {
@@ -807,17 +884,17 @@ class SettingsActivity : AppCompatActivity() {
                 mainHandler.post {
                     if (isFinishing || isDestroyed) return@post
                     if (rep.failed == 0) {
-                        syncStatusView.setTextColor(ThemeHelper.SUCCESS)
+                        syncStatusView.setTextColor(p.success)
                         syncStatusView.text = "Выгружено заметок: ${rep.synced} из ${rep.total}"
                     } else {
-                        syncStatusView.setTextColor(ThemeHelper.WARNING)
+                        syncStatusView.setTextColor(p.warning)
                         syncStatusView.text = "Готово: ${rep.synced}, ошибок: ${rep.failed} (${rep.lastError})"
                     }
                 }
             } catch (e: Exception) {
                 mainHandler.post {
                     if (isFinishing || isDestroyed) return@post
-                    syncStatusView.setTextColor(ThemeHelper.DANGER)
+                    syncStatusView.setTextColor(p.danger)
                     syncStatusView.text = "Ошибка: ${e.message}"
                 }
             }
@@ -827,7 +904,8 @@ class SettingsActivity : AppCompatActivity() {
     private fun runPullFromObsidian() {
         collectInputs()
         NotesRepository.saveSettings(this, settings)
-        syncStatusView.setTextColor(ThemeHelper.WARNING)
+        val p = pal()
+        syncStatusView.setTextColor(p.warning)
         syncStatusView.text = "Сканирую папку Obsidian…"
         executor.execute {
             try {
@@ -835,14 +913,14 @@ class SettingsActivity : AppCompatActivity() {
                 WidgetUpdater.refreshAll(applicationContext)
                 mainHandler.post {
                     if (isFinishing || isDestroyed) return@post
-                    syncStatusView.setTextColor(ThemeHelper.SUCCESS)
+                    syncStatusView.setTextColor(p.success)
                     syncStatusView.text = "Импортировано новых: ${rep.imported}, обновлено: ${rep.updated}, без изменений: ${rep.skipped}"
                     updateBackupStatus()
                 }
             } catch (e: Exception) {
                 mainHandler.post {
                     if (isFinishing || isDestroyed) return@post
-                    syncStatusView.setTextColor(ThemeHelper.DANGER)
+                    syncStatusView.setTextColor(p.danger)
                     syncStatusView.text = "Ошибка: ${e.message}"
                 }
             }
@@ -852,12 +930,13 @@ class SettingsActivity : AppCompatActivity() {
     private fun checkUpdatesNow() {
         collectInputs()
         NotesRepository.saveSettings(this, settings)
+        val p = pal()
         if (settings.updateRepo.isBlank()) {
-            updateStatusView.setTextColor(ThemeHelper.DANGER)
+            updateStatusView.setTextColor(p.danger)
             updateStatusView.text = "Сначала впиши репозиторий (логин/название)"
             return
         }
-        updateStatusView.setTextColor(ThemeHelper.WARNING)
+        updateStatusView.setTextColor(p.warning)
         updateStatusView.text = "Проверяю релизы в ${settings.updateRepo}…"
         val curVer = UpdateManager.currentVersionName(this)
         executor.execute {
@@ -867,18 +946,18 @@ class SettingsActivity : AppCompatActivity() {
                 mainHandler.post {
                     if (isFinishing || isDestroyed) return@post
                     if (newer) {
-                        updateStatusView.setTextColor(ThemeHelper.SUCCESS)
+                        updateStatusView.setTextColor(p.success)
                         updateStatusView.text = "Найдена новая версия ${rel.tagName}!"
                         UpdateManager.showUpdateDialog(this, rel)
                     } else {
-                        updateStatusView.setTextColor(ThemeHelper.SUCCESS)
+                        updateStatusView.setTextColor(p.success)
                         updateStatusView.text = "У тебя последняя версия (v$curVer, на GitHub ${rel.tagName})"
                     }
                 }
             } catch (e: Exception) {
                 mainHandler.post {
                     if (isFinishing || isDestroyed) return@post
-                    updateStatusView.setTextColor(ThemeHelper.DANGER)
+                    updateStatusView.setTextColor(p.danger)
                     updateStatusView.text = "Ошибка проверки: ${e.message}"
                 }
             }
@@ -888,7 +967,8 @@ class SettingsActivity : AppCompatActivity() {
     private fun loadLiveModelsFromApi() {
         collectInputs()
         NotesRepository.saveSettings(this, settings)
-        testResultView.setTextColor(ThemeHelper.WARNING)
+        val p = pal()
+        testResultView.setTextColor(p.warning)
         testResultView.text = "Загружаю список моделей с ${AiClient.resolveModelsEndpoint(settings)}…"
 
         executor.execute {
@@ -898,14 +978,14 @@ class SettingsActivity : AppCompatActivity() {
                 NotesRepository.saveSettings(this, settings)
                 mainHandler.post {
                     if (isFinishing || isDestroyed) return@post
-                    testResultView.setTextColor(ThemeHelper.SUCCESS)
+                    testResultView.setTextColor(p.success)
                     testResultView.text = "Загружено моделей: ${models.size}"
                     showFetchedModelsDialog(models)
                 }
             } catch (e: Exception) {
                 mainHandler.post {
                     if (isFinishing || isDestroyed) return@post
-                    testResultView.setTextColor(ThemeHelper.DANGER)
+                    testResultView.setTextColor(p.danger)
                     testResultView.text = "Не удалось загрузить модели: ${e.message}"
                 }
             }
@@ -918,7 +998,7 @@ class SettingsActivity : AppCompatActivity() {
             return
         }
         val items = models.toTypedArray()
-        AlertDialog.Builder(this)
+        ThemeHelper.dialogBuilder(this)
             .setTitle("Модели API (${models.size})")
             .setItems(items) { _, which ->
                 val chosen = items[which]
@@ -936,7 +1016,8 @@ class SettingsActivity : AppCompatActivity() {
     private fun runConnectionTest() {
         collectInputs()
         NotesRepository.saveSettings(this, settings)
-        testResultView.setTextColor(ThemeHelper.WARNING)
+        val p = pal()
+        testResultView.setTextColor(p.warning)
         testResultView.text = "Проверяю ${settings.selectedModel} (${settings.protocolEnum().label})…"
 
         executor.execute {
@@ -944,13 +1025,13 @@ class SettingsActivity : AppCompatActivity() {
                 val msg = AiClient.testConnection(settings)
                 mainHandler.post {
                     if (isFinishing || isDestroyed) return@post
-                    testResultView.setTextColor(ThemeHelper.SUCCESS)
+                    testResultView.setTextColor(p.success)
                     testResultView.text = msg
                 }
             } catch (e: Exception) {
                 mainHandler.post {
                     if (isFinishing || isDestroyed) return@post
-                    testResultView.setTextColor(ThemeHelper.DANGER)
+                    testResultView.setTextColor(p.danger)
                     testResultView.text = "Ошибка: ${e.message}"
                 }
             }

@@ -1,20 +1,20 @@
 package com.smartnotes.app
 
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 class TrashActivity : AppCompatActivity() {
 
+    private lateinit var outerRoot: LinearLayout
     private lateinit var listContainer: LinearLayout
     private lateinit var emptyBtn: TextView
     private lateinit var subtitleView: TextView
@@ -33,64 +33,63 @@ class TrashActivity : AppCompatActivity() {
     }
 
     private fun dp(v: Int) = ThemeHelper.dp(this, v)
+    private fun pal() = ThemeHelper.palette(this)
 
     private fun buildUi(): LinearLayout {
-        val outer = LinearLayout(this).apply {
+        val p = pal()
+        outerRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ThemeHelper.BG_ROOT)
         }
+        ThemeHelper.applyRootBackground(outerRoot, p)
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(8), dp(14), dp(8))
+            setPadding(dp(12), dp(10), dp(14), dp(8))
         }
-        top.addView(TextView(this).apply {
-            text = "←"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-            setOnClickListener { finish() }
+        top.addView(ThemeHelper.vectorIconButton(this, R.drawable.ic_back, p, 42, 20) { finish() }.apply {
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(10)
         })
         top.addView(TextView(this).apply {
             text = "Корзина"
-            setTextColor(Color.WHITE)
+            setTextColor(p.textMain)
             textSize = 21f
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         emptyBtn = TextView(this).apply {
             text = "Очистить"
-            setTextColor(ThemeHelper.DANGER)
+            setTextColor(p.danger)
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
-            setPadding(dp(12), dp(10), dp(8), dp(10))
+            setPadding(dp(12), dp(10), dp(6), dp(10))
             setOnClickListener { confirmEmptyTrash() }
         }
         top.addView(emptyBtn)
-        outer.addView(top)
+        outerRoot.addView(top)
 
         subtitleView = TextView(this).apply {
-            setTextColor(ThemeHelper.TEXT_MUTED)
+            setTextColor(p.textMuted)
             textSize = 12.5f
             setPadding(dp(18), 0, dp(18), dp(10))
         }
-        outer.addView(subtitleView)
+        outerRoot.addView(subtitleView)
 
         val scroll = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            isVerticalScrollBarEnabled = false
         }
         listContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(4), dp(16), dp(24))
         }
         scroll.addView(listContainer)
-        outer.addView(scroll)
-        return outer
+        outerRoot.addView(scroll)
+        return outerRoot
     }
 
     private fun render() {
+        val p = pal()
         listContainer.removeAllViews()
         val trashed = NotesRepository.loadTrash(this)
         emptyBtn.visibility = if (trashed.isEmpty()) View.GONE else View.VISIBLE
@@ -106,17 +105,23 @@ class TrashActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(dp(20), dp(64), dp(20), dp(40))
             }
-            box.addView(TextView(this).apply { text = "🗑"; textSize = 42f; gravity = Gravity.CENTER })
+            box.addView(FrameLayout(this).apply {
+                background = ThemeHelper.pill(this@TrashActivity, p.cardAlt, 28)
+                layoutParams = LinearLayout.LayoutParams(dp(58), dp(58))
+                addView(ThemeHelper.vectorIcon(this@TrashActivity, R.drawable.ic_trash, p.textMuted, 26).apply {
+                    layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
+                })
+            })
             box.addView(TextView(this).apply {
                 text = "Корзина пуста"
-                setTextColor(ThemeHelper.TEXT_MAIN)
+                setTextColor(p.textMain)
                 textSize = 16.5f
                 setTypeface(null, Typeface.BOLD)
-                setPadding(0, dp(10), 0, dp(4))
+                setPadding(0, dp(14), 0, dp(4))
             })
             box.addView(TextView(this).apply {
                 text = "Здесь будут лежать удалённые заметки, если захочешь их вернуть"
-                setTextColor(ThemeHelper.TEXT_MUTED)
+                setTextColor(p.textMuted)
                 textSize = 13.5f
                 gravity = Gravity.CENTER
             })
@@ -124,12 +129,11 @@ class TrashActivity : AppCompatActivity() {
             return
         }
 
-        val accent = ThemeHelper.accentColor(NotesRepository.loadSettings(this).accentColor)
         for (note in trashed) {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = ThemeHelper.pill(this@TrashActivity, ThemeHelper.BG_CARD, 18, ThemeHelper.BORDER_SUBTLE)
-                setPadding(dp(15), dp(13), dp(15), dp(12))
+                background = ThemeHelper.pill(this@TrashActivity, p.card, 22, p.border)
+                setPadding(dp(16), dp(14), dp(16), dp(12))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -143,7 +147,7 @@ class TrashActivity : AppCompatActivity() {
 
             card.addView(TextView(this).apply {
                 text = note.title
-                setTextColor(Color.WHITE)
+                setTextColor(p.textMain)
                 textSize = 16f
                 setTypeface(null, Typeface.BOLD)
             })
@@ -152,7 +156,7 @@ class TrashActivity : AppCompatActivity() {
             if (preview.isNotEmpty()) {
                 card.addView(TextView(this).apply {
                     text = preview
-                    setTextColor(ThemeHelper.TEXT_SEC)
+                    setTextColor(p.textSec)
                     textSize = 13f
                     maxLines = 2
                     setPadding(0, dp(4), 0, dp(6))
@@ -166,13 +170,13 @@ class TrashActivity : AppCompatActivity() {
             }
             bottom.addView(TextView(this).apply {
                 text = "Удалено ${NoteItem.relativeTime(note.deletedAt)}"
-                setTextColor(ThemeHelper.TEXT_MUTED)
+                setTextColor(p.textMuted)
                 textSize = 11.5f
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             bottom.addView(TextView(this).apply {
                 text = "Восстановить"
-                setTextColor(accent)
+                setTextColor(p.accent)
                 textSize = 13f
                 setTypeface(null, Typeface.BOLD)
                 setPadding(dp(10), dp(6), dp(10), dp(6))
@@ -185,7 +189,7 @@ class TrashActivity : AppCompatActivity() {
             })
             bottom.addView(TextView(this).apply {
                 text = "Удалить"
-                setTextColor(ThemeHelper.DANGER)
+                setTextColor(p.danger)
                 textSize = 13f
                 setTypeface(null, Typeface.BOLD)
                 setPadding(dp(8), dp(6), dp(4), dp(6))
@@ -200,7 +204,7 @@ class TrashActivity : AppCompatActivity() {
     }
 
     private fun confirmEmptyTrash() {
-        AlertDialog.Builder(this)
+        ThemeHelper.dialogBuilder(this)
             .setTitle("Очистить корзину?")
             .setMessage("Все заметки в корзине будут удалены навсегда.")
             .setPositiveButton("Удалить всё") { _, _ ->

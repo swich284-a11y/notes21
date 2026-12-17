@@ -15,12 +15,12 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -36,8 +36,8 @@ class EditNoteActivity : AppCompatActivity() {
     private lateinit var bodyEt: EditText
     private lateinit var colorRow: LinearLayout
     private lateinit var statsView: TextView
-    private lateinit var undoBtn: TextView
-    private lateinit var redoBtn: TextView
+    private lateinit var undoBtn: FrameLayout
+    private lateinit var redoBtn: FrameLayout
 
     private var originalTitle = ""
     private var originalTags = ""
@@ -113,6 +113,7 @@ class EditNoteActivity : AppCompatActivity() {
     }
 
     private fun dp(v: Int) = ThemeHelper.dp(this, v)
+    private fun pal() = ThemeHelper.palette(this)
 
     private fun hasChanges(): Boolean =
         titleEt.text.toString() != originalTitle ||
@@ -121,7 +122,7 @@ class EditNoteActivity : AppCompatActivity() {
             note.colorTag != originalColor
 
     private fun confirmDiscard() {
-        AlertDialog.Builder(this)
+        ThemeHelper.dialogBuilder(this)
             .setTitle("Сохранить изменения?")
             .setPositiveButton("Сохранить") { _, _ -> saveAndExit() }
             .setNegativeButton("Не сохранять") { _, _ -> finish() }
@@ -130,56 +131,37 @@ class EditNoteActivity : AppCompatActivity() {
     }
 
     private fun buildUi(): LinearLayout {
-        val accent = ThemeHelper.accentColor(NotesRepository.loadSettings(this).accentColor)
+        val p = pal()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ThemeHelper.BG_ROOT)
         }
+        ThemeHelper.applyRootBackground(root, p)
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(6), dp(12), dp(4))
+            setPadding(dp(12), dp(10), dp(14), dp(6))
         }
-        top.addView(TextView(this).apply {
-            text = "✕"
-            textSize = 20f
-            gravity = Gravity.CENTER
-            setTextColor(ThemeHelper.TEXT_SEC)
-            contentDescription = "Закрыть"
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-            setOnClickListener { onBackPressedDispatcher.onBackPressed() }
-        })
-        undoBtn = TextView(this).apply {
-            text = "↶"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            contentDescription = "Отменить"
-            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
-            setOnClickListener { undo() }
+        top.addView(ThemeHelper.vectorIconButton(this, R.drawable.ic_close, p, 42, 19) {
+            onBackPressedDispatcher.onBackPressed()
+        }.apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8) })
+
+        undoBtn = ThemeHelper.vectorIconButton(this, R.drawable.ic_undo, p, 40, 18) { undo() }.apply {
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(6)
         }
-        redoBtn = TextView(this).apply {
-            text = "↷"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            contentDescription = "Повторить"
-            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
-            setOnClickListener { redo() }
-        }
+        redoBtn = ThemeHelper.vectorIconButton(this, R.drawable.ic_redo, p, 40, 18) { redo() }
         top.addView(undoBtn)
         top.addView(redoBtn)
         top.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
         top.addView(TextView(this).apply {
             text = "Готово"
             setTextColor(Color.WHITE)
-            textSize = 15f
+            textSize = 14.5f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            background = ThemeHelper.pill(this@EditNoteActivity, accent, 14)
-            setPadding(dp(18), 0, dp(18), 0)
+            background = ThemeHelper.gradientPill(this@EditNoteActivity, p.accent, p.accent2, 18)
+            setPadding(dp(20), 0, dp(20), 0)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(42))
             setOnClickListener { saveAndExit() }
         })
@@ -194,9 +176,9 @@ class EditNoteActivity : AppCompatActivity() {
         titleEt = EditText(this).apply {
             hint = "Заголовок"
             setText(note.title)
-            setTextColor(Color.WHITE)
-            setHintTextColor(ThemeHelper.TEXT_MUTED)
-            textSize = 22f
+            setTextColor(p.textMain)
+            setHintTextColor(p.textMuted)
+            textSize = 23f
             setTypeface(null, Typeface.BOLD)
             background = null
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -208,32 +190,32 @@ class EditNoteActivity : AppCompatActivity() {
         tagsEt = EditText(this).apply {
             hint = "#теги через пробел"
             setText(note.tags.joinToString(" "))
-            setTextColor(accent)
-            setHintTextColor(ThemeHelper.TEXT_MUTED)
+            setTextColor(p.accent)
+            setHintTextColor(p.textMuted)
             textSize = 14f
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            background = ThemeHelper.pill(this@EditNoteActivity, ThemeHelper.BG_CARD, 12)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = ThemeHelper.pill(this@EditNoteActivity, p.input, 14, p.border)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(8) }
+            ).apply { bottomMargin = dp(10) }
         }
         inner.addView(tagsEt)
 
         colorRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(8))
+            setPadding(dp(2), 0, 0, dp(10))
         }
         inner.addView(colorRow)
 
         bodyEt = EditText(this).apply {
             hint = "Пиши здесь…\n\n## Заголовок\n- [ ] Задача 📅 ${DateHelper.todayIso()}\n[[Ссылка на заметку]]"
             setText(note.markdown)
-            setTextColor(ThemeHelper.TEXT_MAIN)
-            setHintTextColor(ThemeHelper.TEXT_MUTED)
+            setTextColor(p.textMain)
+            setHintTextColor(p.textMuted)
             textSize = 16f
             gravity = Gravity.TOP or Gravity.START
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
@@ -241,41 +223,41 @@ class EditNoteActivity : AppCompatActivity() {
             isSingleLine = false
             setHorizontallyScrolling(false)
             setLineSpacing(dp(4).toFloat(), 1f)
-            background = ThemeHelper.pill(this@EditNoteActivity, ThemeHelper.BG_CARD, 16, ThemeHelper.BORDER_SUBTLE)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = ThemeHelper.pill(this@EditNoteActivity, p.card, 22, p.border)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
             addTextChangedListener(listWatcher)
         }
         inner.addView(bodyEt)
 
         statsView = TextView(this).apply {
-            setTextColor(ThemeHelper.TEXT_MUTED)
+            setTextColor(p.textMuted)
             textSize = 11.5f
             gravity = Gravity.END
-            setPadding(dp(4), dp(4), dp(4), 0)
+            setPadding(dp(4), dp(5), dp(4), dp(4))
         }
         inner.addView(statsView)
         root.addView(inner)
 
         val barScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            setBackgroundColor(ThemeHelper.BG_BAR)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setBackgroundColor(p.barBg)
+            setPadding(dp(10), dp(8), dp(10), dp(10))
         }
         val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
 
         fun toolChip(label: String, desc: String, onClick: () -> Unit) {
             toolbar.addView(TextView(this).apply {
                 text = label
-                textSize = 15f
+                textSize = 14.5f
                 gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
+                setTextColor(p.textMain)
                 setTypeface(null, Typeface.BOLD)
                 contentDescription = desc
-                background = ThemeHelper.pill(this@EditNoteActivity, ThemeHelper.BG_CARD_ALT, 12)
+                background = ThemeHelper.pill(this@EditNoteActivity, p.card, 13, p.border)
                 minWidth = dp(46)
                 setPadding(dp(12), 0, dp(12), 0)
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(44))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(42))
                     .apply { marginEnd = dp(6) }
                 setOnClickListener {
                     it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -323,8 +305,10 @@ class EditNoteActivity : AppCompatActivity() {
             .item("📆", "Послезавтра") { setDateOnCurrentLine(DateHelper.offsetIso(2)) }
             .item("📅", "Выбрать в календаре…") {
                 val cal = Calendar.getInstance()
+                val dlgTheme = if (pal().isLight) R.style.Theme_SmartNotes_Dialog_Light else R.style.Theme_SmartNotes_Dialog_Dark
                 DatePickerDialog(
                     this,
+                    dlgTheme,
                     { _, y, m, d -> setDateOnCurrentLine(DateHelper.formatIso(y, m, d)) },
                     cal.get(Calendar.YEAR),
                     cal.get(Calendar.MONTH),
@@ -443,8 +427,8 @@ class EditNoteActivity : AppCompatActivity() {
     private fun updateHistoryButtons() {
         if (!::undoBtn.isInitialized) return
         val canUndo = undoStack.isNotEmpty() || bodyEt.text.toString() != lastSnapshot
-        undoBtn.alpha = if (canUndo) 1f else 0.3f
-        redoBtn.alpha = if (redoStack.isNotEmpty()) 1f else 0.3f
+        undoBtn.alpha = if (canUndo) 1f else 0.35f
+        redoBtn.alpha = if (redoStack.isNotEmpty()) 1f else 0.35f
     }
 
     private fun updateStats() {
@@ -459,21 +443,22 @@ class EditNoteActivity : AppCompatActivity() {
     }
 
     private fun renderColorRow() {
+        val p = pal()
         colorRow.removeAllViews()
         for ((key, colorInt) in ThemeHelper.cardColorMarkers) {
             val selected = note.colorTag == key
-            val fill = if (colorInt == 0) ThemeHelper.BG_CARD_ALT else colorInt
+            val fill = if (colorInt == 0) p.card else colorInt
             colorRow.addView(TextView(this).apply {
                 text = if (colorInt == 0) "∅" else if (selected) "✓" else ""
                 gravity = Gravity.CENTER
                 textSize = 13f
-                setTextColor(Color.WHITE)
+                setTextColor(if (colorInt == 0) p.textMuted else Color.WHITE)
                 setTypeface(null, Typeface.BOLD)
                 background = ThemeHelper.pill(
                     this@EditNoteActivity,
                     fill,
                     16,
-                    if (selected) Color.WHITE else ThemeHelper.BORDER_SUBTLE,
+                    if (selected) p.textMain else p.border,
                     if (selected) 2 else 1
                 )
                 layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(10) }
@@ -553,7 +538,7 @@ class EditNoteActivity : AppCompatActivity() {
             return
         }
         val items = otherTitles.toTypedArray()
-        AlertDialog.Builder(this)
+        ThemeHelper.dialogBuilder(this)
             .setTitle("Ссылка на заметку")
             .setItems(items) { _, which -> insertAtCursor("[[${items[which]}]]") }
             .setNeutralButton("Новая ссылка") { _, _ ->

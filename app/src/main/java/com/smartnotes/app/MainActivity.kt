@@ -19,38 +19,43 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var modelChip: TextView
-    private lateinit var countView: TextView
+    private lateinit var outerRoot: LinearLayout
+    private lateinit var headerContainer: LinearLayout
     private lateinit var updateBannerBox: LinearLayout
-    private lateinit var apiBannerBox: LinearLayout
-    private lateinit var aiBriefBox: LinearLayout
-    private lateinit var modeTabsRow: LinearLayout
+    private lateinit var searchBoxContainer: FrameLayout
     private lateinit var searchInput: EditText
-    private lateinit var searchClear: TextView
+    private lateinit var searchIconView: ImageView
+    private lateinit var searchClear: FrameLayout
+    private lateinit var apiBannerBox: LinearLayout
+    private lateinit var bentoContainer: LinearLayout
+    private lateinit var aiBriefBox: LinearLayout
     private lateinit var tagsScroll: HorizontalScrollView
     private lateinit var tagsRow: LinearLayout
     private lateinit var listHeaderRow: LinearLayout
     private lateinit var contentContainer: LinearLayout
-    private lateinit var newNoteBtn: TextView
     private lateinit var undoBar: LinearLayout
     private lateinit var undoText: TextView
     private lateinit var undoAction: TextView
+    private lateinit var dockContainer: LinearLayout
     private lateinit var scroll: ScrollView
 
-    private var activeTab = 0 // 0 = Заметки, 1 = Дела по дням
+    private var activeTab = 0 // 0 = Заметки, 1 = План дня
     private var selectedTag: String? = null
     private var searchQuery: String = ""
     private var briefLoading = false
@@ -127,7 +132,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dp(v: Int) = ThemeHelper.dp(this, v)
-    private fun accent() = ThemeHelper.accentColor(NotesRepository.loadSettings(this).accentColor)
+    private fun pal() = ThemeHelper.palette(this)
 
     private fun checkUpdateSilentlyIfConfigured() {
         if (updateCheckedOnce) return
@@ -144,7 +149,7 @@ class MainActivity : AppCompatActivity() {
                     mainHandler.post {
                         if (isFinishing || isDestroyed) return@post
                         availableUpdate = rel
-                        renderUpdateBanner(NotesRepository.loadSettings(this))
+                        renderUpdateBanner(NotesRepository.loadSettings(this), pal())
                     }
                 }
             }
@@ -202,59 +207,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildUi(): LinearLayout {
-        val outer = LinearLayout(this).apply {
+        outerRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ThemeHelper.BG_ROOT)
         }
 
-        val header = LinearLayout(this).apply {
+        headerContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(12), dp(10))
+            setPadding(dp(18), dp(12), dp(14), dp(8))
         }
-        val titleCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val titleRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.BOTTOM
-        }
-        titleRow.addView(TextView(this).apply {
-            text = "SmartNotes"
-            setTextColor(Color.WHITE)
-            textSize = 25f
-            setTypeface(null, Typeface.BOLD)
-        })
-        countView = TextView(this).apply {
-            setTextColor(ThemeHelper.TEXT_MUTED)
-            textSize = 13f
-            setPadding(dp(7), 0, 0, dp(3))
-        }
-        titleRow.addView(countView)
-        titleCol.addView(titleRow)
-
-        modelChip = TextView(this).apply {
-            textSize = 12f
-            setTextColor(ThemeHelper.TEXT_SEC)
-            maxLines = 1
-            setPadding(0, dp(3), dp(6), dp(3))
-            setOnClickListener { showQuickModelPicker() }
-        }
-        titleCol.addView(modelChip)
-
-        header.addView(titleCol)
-        header.addView(ThemeHelper.iconButton(this, "🤖") {
-            startActivity(Intent(this, AiChatActivity::class.java))
-        }.apply { contentDescription = "ИИ-организатор" })
-        header.addView(ThemeHelper.iconButton(this, "📅") { openTodayDailyNote() }.apply {
-            contentDescription = "Заметка дня"
-        })
-        header.addView(ThemeHelper.iconButton(this, "⋮") { showMainMenu() }.apply {
-            contentDescription = "Меню"
-            textSize = 21f
-        })
-        outer.addView(header)
+        outerRoot.addView(headerContainer)
 
         scroll = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
@@ -263,34 +225,35 @@ class MainActivity : AppCompatActivity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(2), dp(16), dp(24))
+            setPadding(dp(16), dp(4), dp(16), dp(22))
         }
 
         updateBannerBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(updateBannerBox)
 
-        val searchBox = FrameLayout(this).apply {
+        // Pill search bar with crisp vector icon
+        searchBoxContainer = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(12) }
+            ).apply { bottomMargin = dp(14) }
         }
         searchInput = EditText(this).apply {
-            hint = "🔍  Поиск по заметкам, делам и тегам"
-            setTextColor(Color.WHITE)
-            setHintTextColor(ThemeHelper.TEXT_MUTED)
+            hint = "Поиск заметок, дел и тегов…"
             textSize = 15f
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            background = ThemeHelper.pill(this@MainActivity, ThemeHelper.BG_CARD, 16, ThemeHelper.BORDER_SUBTLE)
-            setPadding(dp(16), dp(13), dp(48), dp(13))
+            setPadding(dp(44), dp(13), dp(46), dp(13))
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                     searchQuery = s?.toString().orEmpty().trim()
                     if (!::contentContainer.isInitialized) return
                     searchClear.visibility = if (searchQuery.isEmpty()) View.GONE else View.VISIBLE
-                    renderAiBriefCard(NotesRepository.loadSettings(this@MainActivity), accent())
+                    val p = pal()
+                    val s2 = NotesRepository.loadSettings(this@MainActivity)
+                    renderBentoRow(s2, p)
+                    renderAiBriefCard(s2, p)
                     renderContentList()
                 }
                 override fun afterTextChanged(s: Editable?) {}
@@ -300,38 +263,39 @@ class MainActivity : AppCompatActivity() {
                 true
             }
         }
-        searchBox.addView(searchInput, FrameLayout.LayoutParams(
+        searchBoxContainer.addView(searchInput, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT
         ))
-        searchClear = TextView(this).apply {
-            text = "✕"
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setTextColor(ThemeHelper.TEXT_SEC)
+        searchIconView = ImageView(this).apply {
+            setImageResource(R.drawable.ic_search)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        searchBoxContainer.addView(searchIconView, FrameLayout.LayoutParams(dp(19), dp(19), Gravity.START or Gravity.CENTER_VERTICAL).apply {
+            marginStart = dp(15)
+        })
+        searchClear = FrameLayout(this).apply {
             visibility = View.GONE
             contentDescription = "Очистить поиск"
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_close)
+                layoutParams = FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER)
+            })
             setOnClickListener { searchInput.setText("") }
         }
-        searchBox.addView(searchClear, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.END or Gravity.CENTER_VERTICAL))
-        root.addView(searchBox)
+        searchBoxContainer.addView(searchClear, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            marginEnd = dp(4)
+        })
+        root.addView(searchBoxContainer)
 
         apiBannerBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(apiBannerBox)
 
+        bentoContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        root.addView(bentoContainer)
+
         aiBriefBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(aiBriefBox)
-
-        modeTabsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            background = ThemeHelper.pill(this@MainActivity, ThemeHelper.BG_CARD, 16)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(12) }
-        }
-        root.addView(modeTabsRow)
 
         tagsScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -347,7 +311,7 @@ class MainActivity : AppCompatActivity() {
         listHeaderRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), 0, 0, dp(6))
+            setPadding(dp(4), dp(2), dp(2), dp(8))
         }
         root.addView(listHeaderRow)
 
@@ -355,117 +319,403 @@ class MainActivity : AppCompatActivity() {
         root.addView(contentContainer)
 
         scroll.addView(root)
-        outer.addView(scroll)
+        outerRoot.addView(scroll)
 
         undoBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
-            background = ThemeHelper.pill(this@MainActivity, Color.parseColor("#2C2C34"), 14)
             setPadding(dp(16), dp(6), dp(6), dp(6))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                marginStart = dp(12)
-                marginEnd = dp(12)
-                bottomMargin = dp(6)
+                marginStart = dp(16)
+                marginEnd = dp(16)
+                bottomMargin = dp(8)
             }
         }
         undoText = TextView(this).apply {
-            setTextColor(ThemeHelper.TEXT_MAIN)
             textSize = 14f
             maxLines = 1
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         undoAction = TextView(this).apply {
             text = "ОТМЕНИТЬ"
-            textSize = 14f
+            textSize = 13.5f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setPadding(dp(14), dp(11), dp(14), dp(11))
         }
         undoBar.addView(undoText)
         undoBar.addView(undoAction)
-        outer.addView(undoBar)
+        outerRoot.addView(undoBar)
 
-        val bottomBar = LinearLayout(this).apply {
+        // Floating pill navigation dock + mic + glowing FAB
+        dockContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(ThemeHelper.BG_BAR)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setPadding(dp(16), dp(8), dp(16), dp(12))
         }
-        bottomBar.addView(TextView(this).apply {
-            text = "🎤"
-            textSize = 21f
-            gravity = Gravity.CENTER
-            contentDescription = "Голосовая заметка"
-            background = ThemeHelper.pill(this@MainActivity, ThemeHelper.BG_CARD_ALT, 18, ThemeHelper.BORDER_SUBTLE)
-            layoutParams = LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(10) }
+        outerRoot.addView(dockContainer)
+
+        return outerRoot
+    }
+
+    private fun renderAll() {
+        val settings = NotesRepository.loadSettings(this)
+        val p = ThemeHelper.paletteFor(settings.uiTheme, settings.accentColor)
+
+        ThemeHelper.applyRootBackground(outerRoot, p)
+        ThemeHelper.updateSystemBarIcons(this, outerRoot, p)
+
+        // Style search bar
+        searchInput.background = ThemeHelper.pill(this, p.input, 22, p.border)
+        searchInput.setTextColor(p.textMain)
+        searchInput.setHintTextColor(p.textMuted)
+        searchIconView.setColorFilter(p.textMuted)
+        (searchClear.getChildAt(0) as? ImageView)?.setColorFilter(p.textSec)
+
+        // Style undo bar
+        undoBar.background = ThemeHelper.pill(this, p.undoBg, 18)
+        undoText.setTextColor(p.undoText)
+        undoAction.setTextColor(p.accent2)
+
+        renderHeader(settings, p)
+        renderUpdateBanner(settings, p)
+        renderApiBanner(settings, p)
+        renderBentoRow(settings, p)
+        renderAiBriefCard(settings, p)
+        renderTags(p)
+        renderContentList()
+        renderFloatingDock(p)
+    }
+
+    private fun renderHeader(settings: AppSettings, p: ThemePalette) {
+        headerContainer.removeAllViews()
+
+        val todayEyebrow = SimpleDateFormat("EEEE, d MMMM", Locale("ru"))
+            .format(Date())
+            .replaceFirstChar { it.uppercase() }
+
+        val titleCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        titleCol.addView(TextView(this).apply {
+            text = todayEyebrow
+            setTextColor(p.textMuted)
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            letterSpacing = 0.03f
+        })
+
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(1), 0, 0)
+        }
+        titleRow.addView(TextView(this).apply {
+            text = if (activeTab == 1) "Мой план" else "Мои заметки"
+            setTextColor(p.textMain)
+            textSize = 26f
+            setTypeface(null, Typeface.BOLD)
+        })
+        val noteCount = NotesRepository.loadNotes(this).size
+        if (noteCount > 0 && activeTab == 0) {
+            titleRow.addView(TextView(this).apply {
+                text = "$noteCount"
+                setTextColor(p.accent)
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                background = ThemeHelper.pill(this@MainActivity, p.accentSoftBg, 10)
+                setPadding(dp(8), dp(2), dp(8), dp(2))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = dp(8) }
+            })
+        }
+        titleCol.addView(titleRow)
+
+        val activeProfName = settings.profiles.firstOrNull { it.id == settings.activeProfileId }?.name
+        val modelLabel = AppSettings.prettyModelName(settings.selectedModel)
+        titleCol.addView(TextView(this).apply {
+            text = if (!activeProfName.isNullOrBlank()) "$activeProfName · $modelLabel ▾" else "$modelLabel ▾"
+            setTextColor(p.textSec)
+            textSize = 12f
+            maxLines = 1
+            setPadding(0, dp(2), dp(8), dp(2))
+            setOnClickListener { showQuickModelPicker() }
+        })
+        headerContainer.addView(titleCol)
+
+        // 1-tap theme switch button (Cream <-> Glass <-> Obsidian)
+        headerContainer.addView(ThemeHelper.vectorIconButton(
+            context = this,
+            resId = R.drawable.ic_theme,
+            p = p,
+            sizeDp = 42,
+            iconSizeDp = 19,
+            onClick = {
+                settings.uiTheme = ThemeHelper.nextThemeKey(settings.uiTheme)
+                NotesRepository.saveSettings(this, settings)
+                renderAll()
+                Toast.makeText(this, "Тема: ${ThemeHelper.themeDisplayName(settings.uiTheme)}", Toast.LENGTH_SHORT).show()
+            }
+        ).apply {
+            contentDescription = "Сменить тему"
+            (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6)
+        })
+
+        // Daily note button
+        headerContainer.addView(ThemeHelper.vectorIconButton(
+            context = this,
+            resId = R.drawable.ic_calendar,
+            p = p,
+            sizeDp = 42,
+            iconSizeDp = 19,
+            onClick = { openTodayDailyNote() }
+        ).apply {
+            contentDescription = "Заметка дня"
+            (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8)
+        })
+
+        // More menu button
+        headerContainer.addView(ThemeHelper.vectorIconButton(
+            context = this,
+            resId = R.drawable.ic_more,
+            p = p,
+            sizeDp = 42,
+            iconSizeDp = 19,
+            onClick = { showMainMenu() }
+        ).apply {
+            contentDescription = "Меню"
+            (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8)
+        })
+    }
+
+    private fun renderBentoRow(settings: AppSettings, p: ThemePalette) {
+        bentoContainer.removeAllViews()
+        if (searchQuery.isNotEmpty() || activeTab == 1) {
+            bentoContainer.visibility = View.GONE
+            return
+        }
+        bentoContainer.visibility = View.VISIBLE
+        bentoContainer.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(12) }
+
+        val allTasks = NotesRepository.collectAllTasks(this)
+        val openTasks = allTasks.filter { !it.done }
+        val todayOpen = openTasks.count { it.bucket == TaskBucket.TODAY }
+        val overdueOpen = openTasks.count { it.bucket == TaskBucket.OVERDUE }
+        val tomorrowOpen = openTasks.count { it.bucket == TaskBucket.TOMORROW }
+
+        // Left Bento Card: Today / Tasks summary (inspired by "TO-DO 12 Tasks" frosted glass card)
+        val leftBg = if (p.isLight) Color.parseColor("#FDF1CE") else p.card
+        val leftStroke = if (p.isLight) Color.parseColor("#EFE0B2") else p.border
+        val leftCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ThemeHelper.pill(this@MainActivity, leftBg, 24, leftStroke)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            isClickable = true
+            elevation = if (p.isLight) dp(1).toFloat() else 0f
+            layoutParams = LinearLayout.LayoutParams(0, dp(112), 1f).apply { marginEnd = dp(6) }
             setOnClickListener {
-                startActivity(Intent(this@MainActivity, CreateNoteActivity::class.java).apply {
+                activeTab = 1
+                renderAll()
+            }
+        }
+        val leftTop = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        leftTop.addView(TextView(this).apply {
+            text = "ДЕЛА"
+            setTextColor(if (overdueOpen > 0) p.danger else p.textSec)
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            letterSpacing = 0.06f
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        leftTop.addView(ThemeHelper.vectorIcon(this, R.drawable.ic_tasks, if (overdueOpen > 0) p.danger else p.accent, 17))
+        leftCard.addView(leftTop)
+
+        val focusNum = if (todayOpen + overdueOpen > 0) todayOpen + overdueOpen else openTasks.size
+        leftCard.addView(TextView(this).apply {
+            text = "$focusNum"
+            setTextColor(p.textMain)
+            textSize = 30f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, dp(4), 0, 0)
+        })
+        leftCard.addView(TextView(this).apply {
+            text = when {
+                overdueOpen > 0 -> "Просрочено: $overdueOpen"
+                todayOpen > 0 -> "На сегодня · завтра $tomorrowOpen"
+                openTasks.isNotEmpty() -> "Всего открыто"
+                else -> "Всё выполнено"
+            }
+            setTextColor(p.textSec)
+            textSize = 12f
+            maxLines = 1
+        })
+
+        // Right Bento Card: AI Organizer (warm sunset gradient inspired by right mockup)
+        val rightCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ThemeHelper.gradientPill(this@MainActivity, p.accent, p.accent2, 24)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            isClickable = true
+            elevation = dp(2).toFloat()
+            layoutParams = LinearLayout.LayoutParams(0, dp(112), 1f).apply { marginStart = dp(6) }
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, AiChatActivity::class.java))
+            }
+        }
+        val rightTop = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        rightTop.addView(TextView(this).apply {
+            text = "ИИ-АССИСТЕНТ"
+            setTextColor(Color.parseColor("#E6FFFFFF"))
+            textSize = 10.5f
+            setTypeface(null, Typeface.BOLD)
+            letterSpacing = 0.05f
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        rightTop.addView(ThemeHelper.vectorIcon(this, R.drawable.ic_sparkles, Color.WHITE, 18))
+        rightCard.addView(rightTop)
+
+        rightCard.addView(TextView(this).apply {
+            text = "Организатор"
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, dp(10), 0, dp(3))
+        })
+        rightCard.addView(TextView(this).apply {
+            text = "Перенос дел и чат"
+            setTextColor(Color.parseColor("#EBFFFFFF"))
+            textSize = 12f
+            maxLines = 1
+        })
+
+        bentoContainer.addView(leftCard)
+        bentoContainer.addView(rightCard)
+    }
+
+    private fun renderFloatingDock(p: ThemePalette) {
+        dockContainer.removeAllViews()
+
+        // Main floating pill with 3 tabs: Заметки · План · ИИ
+        val pillDock = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = ThemeHelper.pill(this@MainActivity, p.dockBg, 28, p.border)
+            elevation = dp(4).toFloat()
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            layoutParams = LinearLayout.LayoutParams(0, dp(58), 1f).apply { marginEnd = dp(10) }
+        }
+
+        fun dockItem(iconRes: Int, label: String, selected: Boolean, onClick: () -> Unit): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                background = if (selected) ThemeHelper.pill(this@MainActivity, p.accentSoftBg, 22) else null
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                addView(ThemeHelper.vectorIcon(this@MainActivity, iconRes, if (selected) p.accent else p.textMuted, 19))
+                addView(TextView(this@MainActivity).apply {
+                    text = label
+                    textSize = 12.5f
+                    setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                    setTextColor(if (selected) p.accent else p.textSec)
+                    setPadding(dp(6), 0, 0, 0)
+                    maxLines = 1
+                })
+                setOnClickListener { v ->
+                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onClick()
+                }
+            }
+        }
+
+        pillDock.addView(dockItem(R.drawable.ic_notes, "Заметки", activeTab == 0) {
+            if (activeTab != 0) {
+                activeTab = 0
+                renderAll()
+            }
+        })
+        pillDock.addView(dockItem(R.drawable.ic_tasks, "План", activeTab == 1) {
+            if (activeTab != 1) {
+                activeTab = 1
+                renderAll()
+            }
+        })
+        pillDock.addView(dockItem(R.drawable.ic_sparkles, "ИИ", false) {
+            startActivity(Intent(this, AiChatActivity::class.java))
+        })
+        dockContainer.addView(pillDock)
+
+        // Voice button
+        dockContainer.addView(ThemeHelper.vectorIconButton(
+            context = this,
+            resId = R.drawable.ic_mic,
+            p = p,
+            sizeDp = 50,
+            iconSizeDp = 20,
+            fillColor = p.dockBg,
+            strokeColor = p.border,
+            iconTint = p.textMain,
+            radiusDp = 25,
+            onClick = {
+                startActivity(Intent(this, CreateNoteActivity::class.java).apply {
                     putExtra(CreateNoteActivity.EXTRA_AUTO_VOICE, true)
                 })
             }
+        ).apply {
+            contentDescription = "Голосовая заметка"
+            elevation = dp(3).toFloat()
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(8)
         })
-        newNoteBtn = TextView(this).apply {
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            textSize = 16f
-            setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, dp(54), 1f)
+
+        // Primary Floating '+' Button
+        val fab = FrameLayout(this).apply {
+            background = ThemeHelper.gradientPill(this@MainActivity, p.accent, p.accent2, 27)
+            isClickable = true
+            elevation = dp(5).toFloat()
+            contentDescription = "Новая заметка"
+            layoutParams = LinearLayout.LayoutParams(dp(54), dp(54))
+            addView(ThemeHelper.vectorIcon(this@MainActivity, R.drawable.ic_plus, Color.WHITE, 23).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(23), dp(23), Gravity.CENTER)
+            })
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, CreateNoteActivity::class.java).apply {
                     if (activeTab == 1) putExtra(CreateNoteActivity.EXTRA_DEFAULT_STYLE, NoteStyle.TASKS.name)
                 })
             }
         }
-        bottomBar.addView(newNoteBtn)
-        outer.addView(bottomBar)
-
-        return outer
+        dockContainer.addView(fab)
     }
 
-    private fun renderAll() {
-        val settings = NotesRepository.loadSettings(this)
-        val accent = ThemeHelper.accentColor(settings.accentColor)
-        val accent2 = ThemeHelper.accentSecondary(settings.accentColor)
-
-        val activeProfName = settings.profiles.firstOrNull { it.id == settings.activeProfileId }?.name
-        val modelLabel = AppSettings.prettyModelName(settings.selectedModel)
-        modelChip.text = if (!activeProfName.isNullOrBlank()) {
-            "⚡ $activeProfName · $modelLabel ▾"
-        } else {
-            "🤖 $modelLabel ▾"
-        }
-        newNoteBtn.background = ThemeHelper.gradientPill(this, accent, accent2, 18)
-        newNoteBtn.text = if (activeTab == 1) "✅  Задачи через ИИ" else "✨  Новая заметка"
-        undoAction.setTextColor(accent)
-        countView.text = NotesRepository.loadNotes(this).size.let { if (it > 0) "$it" else "" }
-
-        renderUpdateBanner(settings)
-        renderApiBanner(settings, accent)
-        renderAiBriefCard(settings, accent)
-        renderModeTabs(accent)
-        renderTags(accent)
-        renderContentList()
-    }
-
-    private fun renderUpdateBanner(settings: AppSettings) {
+    private fun renderUpdateBanner(settings: AppSettings, p: ThemePalette) {
         updateBannerBox.removeAllViews()
         val rel = availableUpdate ?: return
-        val accent = ThemeHelper.accentColor(settings.accentColor)
-        val accent2 = ThemeHelper.accentSecondary(settings.accentColor)
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = ThemeHelper.gradientPill(this@MainActivity, accent, accent2, 18)
-            setPadding(dp(14), dp(11), dp(10), dp(11))
+            background = ThemeHelper.gradientPill(this@MainActivity, p.accent, p.accent2, 22)
+            setPadding(dp(16), dp(12), dp(10), dp(12))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(10) }
+            ).apply { bottomMargin = dp(12) }
             setOnClickListener { UpdateManager.showUpdateDialog(this@MainActivity, rel) }
         }
         val col = LinearLayout(this).apply {
@@ -473,9 +723,9 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         col.addView(TextView(this).apply {
-            text = "🚀  Доступно обновление ${rel.tagName}"
+            text = "Доступно обновление ${rel.tagName}"
             setTextColor(Color.WHITE)
-            textSize = 14f
+            textSize = 14.5f
             setTypeface(null, Typeface.BOLD)
         })
         col.addView(TextView(this).apply {
@@ -484,30 +734,29 @@ class MainActivity : AppCompatActivity() {
             textSize = 12f
         })
         card.addView(col)
-        card.addView(TextView(this).apply {
-            text = "✕"
-            textSize = 15f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+        card.addView(FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+            addView(ThemeHelper.vectorIcon(this@MainActivity, R.drawable.ic_close, Color.WHITE, 16).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
+            })
             setOnClickListener {
                 availableUpdate = null
                 settings.dismissedUpdateTag = rel.tagName
                 NotesRepository.saveSettings(this@MainActivity, settings)
-                renderUpdateBanner(settings)
+                renderUpdateBanner(settings, p)
             }
         })
         updateBannerBox.addView(card)
     }
 
-    private fun renderApiBanner(settings: AppSettings, accent: Int) {
+    private fun renderApiBanner(settings: AppSettings, p: ThemePalette) {
         apiBannerBox.removeAllViews()
         if (settings.hasApiKey()) return
 
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = ThemeHelper.pill(this@MainActivity, ThemeHelper.accentTintBg(settings.accentColor), 18, accent)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = ThemeHelper.pill(this@MainActivity, p.accentSoftBg, 22, p.accent)
+            setPadding(dp(16), dp(13), dp(16), dp(13))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -515,29 +764,30 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
         }
         box.addView(TextView(this).apply {
-            text = "🔑  Подключи любой API-ключ нейросети"
-            setTextColor(Color.WHITE)
+            text = "Подключи свой API-ключ нейросети"
+            setTextColor(p.textMain)
             textSize = 14.5f
             setTypeface(null, Typeface.BOLD)
         })
         box.addView(TextView(this).apply {
-            text = "Поддерживаются OpenAI-совместимые шлюзы, Gemini Native и Claude Native. Можно сохранить несколько профилей."
-            setTextColor(Color.parseColor("#D4D4DC"))
+            text = "Любой OpenAI-совместимый URL, Gemini или Claude — работает организатор базы, чат и автооформление."
+            setTextColor(p.textSec)
             textSize = 12.5f
             setPadding(0, dp(3), 0, 0)
         })
         apiBannerBox.addView(box)
     }
 
-    private fun renderAiBriefCard(settings: AppSettings, accent: Int) {
+    private fun renderAiBriefCard(settings: AppSettings, p: ThemePalette) {
         aiBriefBox.removeAllViews()
         if (searchQuery.isNotEmpty() || activeTab == 1) return
         val brief = NotesRepository.loadAiBrief(this)
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = ThemeHelper.pill(this@MainActivity, ThemeHelper.BG_CARD, 20, ThemeHelper.BORDER_SUBTLE)
-            setPadding(dp(15), dp(10), dp(10), dp(12))
+            background = ThemeHelper.pill(this@MainActivity, p.card, 24, p.border)
+            elevation = if (p.isLight) dp(1).toFloat() else 0f
+            setPadding(dp(16), dp(11), dp(12), dp(13))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -550,68 +800,74 @@ class MainActivity : AppCompatActivity() {
             isClickable = true
             setOnClickListener {
                 briefCollapsed = !briefCollapsed
-                renderAiBriefCard(settings, accent)
+                renderAiBriefCard(settings, p)
             }
         }
+        topRow.addView(ThemeHelper.vectorIcon(this, R.drawable.ic_sparkles, p.accent, 16).apply {
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(7)
+        })
         topRow.addView(TextView(this).apply {
             text = when {
-                briefLoading -> "✨ ИИ СОБИРАЕТ ПЛАН..."
-                else -> "✨ ИИ-СВОДКА ДНЯ" + (brief.formattedTime().let { if (it.isNotEmpty()) "  ·  $it" else "" })
+                briefLoading -> "ИИ СОБИРАЕТ ПЛАН…"
+                else -> "ФОКУС ДНЯ" + (brief.formattedTime().let { if (it.isNotEmpty()) " · $it" else "" })
             }
-            setTextColor(accent)
-            textSize = 11.5f
+            setTextColor(p.accent)
+            textSize = 11f
             setTypeface(null, Typeface.BOLD)
+            letterSpacing = 0.05f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        topRow.addView(TextView(this).apply {
-            text = if (briefLoading) "…" else "↻"
-            setTextColor(Color.WHITE)
-            textSize = 17f
-            gravity = Gravity.CENTER
-            contentDescription = "Обновить сводку"
-            background = ThemeHelper.pill(this@MainActivity, ThemeHelper.BG_CARD_ALT, 12)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(36)).apply { marginEnd = dp(6) }
-            setOnClickListener { refreshAiBriefNow() }
-        })
+        topRow.addView(ThemeHelper.vectorIconButton(
+            context = this,
+            resId = R.drawable.ic_refresh,
+            p = p,
+            sizeDp = 34,
+            iconSizeDp = 16,
+            fillColor = p.cardAlt,
+            strokeColor = 0,
+            iconTint = p.textMain,
+            radiusDp = 12,
+            onClick = { refreshAiBriefNow() }
+        ).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(4) })
         topRow.addView(TextView(this).apply {
             text = if (briefCollapsed) "▾" else "▴"
-            setTextColor(ThemeHelper.TEXT_SEC)
+            setTextColor(p.textMuted)
             textSize = 15f
             gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(32), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(26), dp(34))
         })
         card.addView(topRow)
 
         if (!briefCollapsed) {
             if (brief.headline.isBlank()) {
                 card.addView(TextView(this).apply {
-                    text = "Нейросеть сама вытащит главные дела из заметок и выведет план на виджет рабочего стола. Нажми ↻."
-                    setTextColor(ThemeHelper.TEXT_SEC)
+                    text = "Нажми обновить — нейросеть вытащит главные дела из твоих заметок."
+                    setTextColor(p.textSec)
                     textSize = 13f
-                    setPadding(0, dp(4), dp(6), 0)
+                    setPadding(0, dp(6), dp(4), 0)
                 })
             } else {
                 card.addView(TextView(this).apply {
                     text = brief.headline
-                    setTextColor(Color.WHITE)
+                    setTextColor(p.textMain)
                     textSize = 16f
                     setTypeface(null, Typeface.BOLD)
-                    setPadding(0, dp(4), dp(6), dp(4))
+                    setPadding(0, dp(6), dp(4), dp(4))
                 })
                 for (b in brief.bullets) {
                     card.addView(TextView(this).apply {
                         text = "•  $b"
-                        setTextColor(Color.parseColor("#D8D8E0"))
-                        textSize = 14f
-                        setPadding(0, dp(2), dp(6), dp(2))
+                        setTextColor(p.textSec)
+                        textSize = 13.5f
+                        setPadding(0, dp(2), dp(4), dp(2))
                     })
                 }
                 if (brief.advice.isNotBlank()) {
                     card.addView(TextView(this).apply {
                         text = "→ ${brief.advice}"
-                        setTextColor(ThemeHelper.TEXT_SEC)
+                        setTextColor(p.textMuted)
                         textSize = 12.5f
-                        setPadding(0, dp(6), dp(6), 0)
+                        setPadding(0, dp(6), dp(4), 0)
                     })
                 }
             }
@@ -623,12 +879,12 @@ class MainActivity : AppCompatActivity() {
         if (briefLoading) return
         val settings = NotesRepository.loadSettings(this)
         if (!settings.hasApiKey()) {
-            Toast.makeText(this, "Сначала вставь API-ключ в настройках (⋮ → Настройки)", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Сначала подключи API-ключ в настройках", Toast.LENGTH_LONG).show()
             return
         }
         briefLoading = true
         briefCollapsed = false
-        renderAiBriefCard(settings, ThemeHelper.accentColor(settings.accentColor))
+        renderAiBriefCard(settings, pal())
 
         executor.execute {
             try {
@@ -641,7 +897,7 @@ class MainActivity : AppCompatActivity() {
                     if (isFinishing || isDestroyed) return@post
                     briefLoading = false
                     renderAll()
-                    Toast.makeText(this, "ИИ-сводка и виджет обновлены", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Фокус дня и виджет обновлены", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 mainHandler.post {
@@ -654,39 +910,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderModeTabs(accent: Int) {
-        modeTabsRow.removeAllViews()
-        val openTasks = NotesRepository.collectAllTasks(this).filter { !it.done }
-        val todayOrOverdue = openTasks.count { it.bucket == TaskBucket.TODAY || it.bucket == TaskBucket.OVERDUE }
-        val tasksTabTitle = when {
-            todayOrOverdue > 0 -> "✅  План · $todayOrOverdue сегод."
-            openTasks.isNotEmpty() -> "✅  План · ${openTasks.size}"
-            else -> "✅  План дня"
-        }
-        val tabs = listOf("📝  Заметки", tasksTabTitle)
-
-        tabs.forEachIndexed { idx, label ->
-            val selected = activeTab == idx
-            modeTabsRow.addView(TextView(this).apply {
-                text = label
-                gravity = Gravity.CENTER
-                textSize = 13.5f
-                setTextColor(if (selected) Color.WHITE else ThemeHelper.TEXT_SEC)
-                setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-                background = if (selected) ThemeHelper.pill(this@MainActivity, accent, 12) else null
-                isClickable = true
-                layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
-                setOnClickListener {
-                    if (activeTab == idx) return@setOnClickListener
-                    it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    activeTab = idx
-                    renderAll()
-                }
-            })
-        }
-    }
-
-    private fun renderTags(accent: Int) {
+    private fun renderTags(p: ThemePalette) {
         tagsRow.removeAllViews()
         if (activeTab == 1) {
             tagsScroll.visibility = View.GONE
@@ -707,16 +931,21 @@ class MainActivity : AppCompatActivity() {
                 text = label
                 textSize = 13f
                 gravity = Gravity.CENTER
-                setTextColor(if (active) Color.WHITE else ThemeHelper.TEXT_SEC)
+                setTextColor(if (active) p.onAccent else p.textSec)
                 setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
-                background = ThemeHelper.pill(this@MainActivity, if (active) accent else ThemeHelper.BG_CARD, 14)
+                background = ThemeHelper.pill(
+                    this@MainActivity,
+                    if (active) p.accent else p.card,
+                    18,
+                    if (active) 0 else p.border
+                )
                 isClickable = true
                 setPadding(dp(14), 0, dp(14), 0)
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36))
                     .apply { marginEnd = dp(8) }
                 setOnClickListener {
                     selectedTag = if (selectedTag == value) null else value
-                    renderTags(accent)
+                    renderTags(p)
                     renderContentList()
                 }
             })
@@ -730,54 +959,41 @@ class MainActivity : AppCompatActivity() {
     private fun renderContentList() {
         contentContainer.removeAllViews()
         listHeaderRow.removeAllViews()
-        val accent = accent()
-        if (activeTab == 1) renderTasksTab(accent) else renderNotesTab(accent)
+        val p = pal()
+        if (activeTab == 1) renderTasksTab(p) else renderNotesTab(p)
     }
 
-    private fun listHeader(label: String, actionLabel: String?, onAction: (() -> Unit)?) {
-        listHeaderRow.addView(TextView(this).apply {
-            text = label
-            setTextColor(ThemeHelper.TEXT_MUTED)
-            textSize = 12f
-            setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        if (actionLabel != null && onAction != null) {
-            listHeaderRow.addView(TextView(this).apply {
-                text = actionLabel
-                setTextColor(ThemeHelper.TEXT_SEC)
-                textSize = 12.5f
-                setPadding(dp(10), dp(8), dp(4), dp(8))
-                setOnClickListener { onAction() }
-            })
-        }
-    }
-
-    private fun emptyState(icon: String, title: String, sub: String) {
+    private fun emptyState(p: ThemePalette, iconRes: Int, title: String, sub: String) {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(20), dp(36), dp(20), dp(36))
+            setPadding(dp(24), dp(42), dp(24), dp(42))
         }
-        box.addView(TextView(this).apply { text = icon; textSize = 40f; gravity = Gravity.CENTER })
+        box.addView(FrameLayout(this).apply {
+            background = ThemeHelper.pill(this@MainActivity, p.accentSoftBg, 28)
+            layoutParams = LinearLayout.LayoutParams(dp(58), dp(58))
+            addView(ThemeHelper.vectorIcon(this@MainActivity, iconRes, p.accent, 26).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
+            })
+        })
         box.addView(TextView(this).apply {
             text = title
-            setTextColor(ThemeHelper.TEXT_MAIN)
-            textSize = 16f
+            setTextColor(p.textMain)
+            textSize = 16.5f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(4))
+            setPadding(0, dp(14), 0, dp(5))
         })
         box.addView(TextView(this).apply {
             text = sub
-            setTextColor(ThemeHelper.TEXT_MUTED)
+            setTextColor(p.textMuted)
             textSize = 13.5f
             gravity = Gravity.CENTER
         })
         contentContainer.addView(box)
     }
 
-    private fun renderNotesTab(accent: Int) {
+    private fun renderNotesTab(p: ThemePalette) {
         val settings = NotesRepository.loadSettings(this)
         val q = searchQuery.lowercase()
         val filtered = NotesRepository.loadNotes(this).filter { n ->
@@ -791,38 +1007,95 @@ class MainActivity : AppCompatActivity() {
         val notes = NotesRepository.sortNotes(filtered, settings.sortMode)
 
         val sortLabel = AppSettings.sortLabels.firstOrNull { it.first == settings.sortMode }?.second ?: ""
-        listHeader(
-            if (q.isNotEmpty()) "НАЙДЕНО: ${notes.size}" else "ЗАМЕТКИ · ${notes.size}",
-            "⇅ $sortLabel"
-        ) { showSortPicker() }
+        listHeaderRow.addView(TextView(this).apply {
+            text = if (q.isNotEmpty()) "НАЙДЕНО · ${notes.size}" else "НЕДАВНИЕ · ${notes.size}"
+            setTextColor(p.textMuted)
+            textSize = 11.5f
+            setTypeface(null, Typeface.BOLD)
+            letterSpacing = 0.05f
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        listHeaderRow.addView(TextView(this).apply {
+            text = "⇅ $sortLabel"
+            setTextColor(p.textSec)
+            textSize = 12.5f
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setOnClickListener { showSortPicker() }
+        })
+        listHeaderRow.addView(ThemeHelper.vectorIconButton(
+            context = this,
+            resId = if (settings.notesGridMode) R.drawable.ic_list else R.drawable.ic_grid,
+            p = p,
+            sizeDp = 34,
+            iconSizeDp = 17,
+            fillColor = p.card,
+            strokeColor = p.border,
+            iconTint = p.textSec,
+            radiusDp = 11,
+            onClick = {
+                settings.notesGridMode = !settings.notesGridMode
+                NotesRepository.saveSettings(this, settings)
+                renderContentList()
+            }
+        ))
 
         if (notes.isEmpty()) {
             if (q.isNotEmpty() || selectedTag != null) {
-                emptyState("🔍", "Ничего не найдено", "Попробуй другое слово или сбрось фильтр по тегу")
+                emptyState(p, R.drawable.ic_search, "Ничего не найдено", "Попробуй другое слово или сбрось фильтр по тегу")
             } else {
-                emptyState("📝", "Пока нет заметок", "Нажми «Новая заметка» или 🎤 и надиктуй мысль")
+                emptyState(p, R.drawable.ic_notes, "Пока нет заметок", "Нажми «+» внизу или микрофон, чтобы записать мысль")
             }
             return
         }
 
-        for (note in notes) contentContainer.addView(buildNoteCard(note, accent, q))
+        if (settings.notesGridMode && q.isEmpty()) {
+            // Aesthetic 2-column staggered/masonry pastel & glass cards!
+            val columns = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            }
+            val leftCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(6)
+                }
+            }
+            val rightCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(6)
+                }
+            }
+            notes.forEachIndexed { idx, note ->
+                val card = buildNoteCard(note, p, q, compactGrid = true)
+                if (idx % 2 == 0) leftCol.addView(card) else rightCol.addView(card)
+            }
+            columns.addView(leftCol)
+            columns.addView(rightCol)
+            contentContainer.addView(columns)
+        } else {
+            for (note in notes) {
+                contentContainer.addView(buildNoteCard(note, p, q, compactGrid = false))
+            }
+        }
     }
 
-    private fun buildNoteCard(note: NoteItem, accent: Int, q: String): View {
-        val markerColor = ThemeHelper.cardMarkerColor(note.colorTag)
-        val cardRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            background = ThemeHelper.pill(
-                this@MainActivity,
-                ThemeHelper.BG_CARD,
-                18,
-                if (note.pinned) accent else ThemeHelper.BORDER_SUBTLE
-            )
-            setPadding(dp(12), dp(13), dp(15), dp(13))
+    private fun buildNoteCard(note: NoteItem, p: ThemePalette, q: String, compactGrid: Boolean): View {
+        val (fillColor, defaultStroke) = ThemeHelper.noteCardSurface(p, note.colorTag)
+        val strokeColor = if (note.pinned) p.accent else defaultStroke
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ThemeHelper.pill(this@MainActivity, fillColor, 24, strokeColor, if (note.pinned) 2 else 1)
+            elevation = if (p.isLight) dp(1).toFloat() else 0f
+            setPadding(dp(16), dp(15), dp(16), dp(15))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(10) }
+            ).apply { bottomMargin = dp(12) }
             setOnClickListener { openNote(note.id) }
             setOnLongClickListener { v ->
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -831,43 +1104,32 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        if (markerColor != 0) {
-            cardRow.addView(View(this).apply {
-                background = ThemeHelper.pill(this@MainActivity, markerColor, 3)
-                layoutParams = LinearLayout.LayoutParams(dp(4), LinearLayout.LayoutParams.MATCH_PARENT).apply {
-                    marginEnd = dp(11)
-                }
-            })
-        } else {
-            cardRow.setPadding(dp(15), dp(13), dp(15), dp(13))
-        }
-
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        if (note.pinned) {
+            titleRow.addView(ThemeHelper.vectorIcon(this, R.drawable.ic_pin, p.accent, 14).apply {
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(5)
+            })
+        }
         titleRow.addView(TextView(this).apply {
-            text = (if (note.pinned) "📌 " else "") + note.title
-            setTextColor(Color.WHITE)
-            textSize = 16.5f
+            text = note.title
+            setTextColor(p.textMain)
+            textSize = if (compactGrid) 15.5f else 17f
             maxLines = 2
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
 
         val (done, total) = note.taskCounts()
-        if (total > 0) {
+        if (total > 0 && !compactGrid) {
             titleRow.addView(TextView(this).apply {
                 text = if (done == total) "✓ $done/$total" else "$done/$total"
-                setTextColor(if (done == total) ThemeHelper.SUCCESS else accent)
+                setTextColor(if (done == total) p.success else p.accent)
                 textSize = 11.5f
                 setTypeface(null, Typeface.BOLD)
-                background = ThemeHelper.pill(this@MainActivity, ThemeHelper.BG_CARD_ALT, 8)
+                background = ThemeHelper.pill(this@MainActivity, if (done == total) p.successBg else p.accentSoftBg, 10)
                 setPadding(dp(8), dp(3), dp(8), dp(3))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -885,35 +1147,35 @@ class MainActivity : AppCompatActivity() {
             .replace(Regex("- \\[[xX]] "), "✓ ")
             .replace("[[", "")
             .replace("]]", "")
-            .replace(Regex("\n+"), "  ")
+            .replace(Regex("\n+"), if (compactGrid) "\n" else "  ")
             .trim()
 
         val preview = if (q.isNotEmpty()) {
             val pos = previewFull.lowercase().indexOf(q)
             if (pos > 40) "…" + previewFull.substring(pos - 30).take(140) else previewFull.take(140)
-        } else previewFull.take(140)
+        } else previewFull.take(if (compactGrid) 115 else 155)
 
         if (preview.isNotEmpty()) {
             card.addView(TextView(this).apply {
                 text = preview
-                setTextColor(ThemeHelper.TEXT_SEC)
-                textSize = 13.5f
-                maxLines = 2
-                setLineSpacing(dp(1).toFloat(), 1f)
-                setPadding(0, dp(5), 0, dp(8))
+                setTextColor(p.textSec)
+                textSize = 13f
+                maxLines = if (compactGrid) 4 else 2
+                setLineSpacing(dp(2).toFloat(), 1f)
+                setPadding(0, dp(6), 0, dp(10))
             })
         }
 
         if (total > 0) {
             val bar = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                background = ThemeHelper.pill(this@MainActivity, ThemeHelper.BG_CARD_ALT, 2)
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(3)).apply {
+                background = ThemeHelper.pill(this@MainActivity, p.cardAlt, 3)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(4)).apply {
                     bottomMargin = dp(8)
                 }
             }
             bar.addView(View(this).apply {
-                background = ThemeHelper.pill(this@MainActivity, if (done == total) ThemeHelper.SUCCESS else accent, 2)
+                background = ThemeHelper.pill(this@MainActivity, if (done == total) p.success else p.accent, 3)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, done.toFloat())
             })
             bar.addView(View(this).apply {
@@ -922,26 +1184,27 @@ class MainActivity : AppCompatActivity() {
             card.addView(bar)
         }
 
-        val linksCount = note.outgoingWikiLinks().size
         val meta = buildString {
             append(note.relativeUpdated())
             if (note.tags.isNotEmpty()) {
-                append("  ·  ")
-                append(note.tags.take(3).joinToString(" ") { "#$it" })
+                append(" · ")
+                append(note.tags.take(if (compactGrid) 2 else 3).joinToString(" ") { "#$it" })
             }
-            if (linksCount > 0) append("  ·  🔗$linksCount")
-            if (note.syncedGitHub) append("  ·  ☁")
-            if (note.syncedLocal) append("  ·  📁")
+            if (!compactGrid) {
+                val linksCount = note.outgoingWikiLinks().size
+                if (linksCount > 0) append(" · 🔗$linksCount")
+                if (note.syncedGitHub) append(" · ☁")
+                if (note.syncedLocal) append(" · 📁")
+            }
         }
         card.addView(TextView(this).apply {
             text = meta
-            setTextColor(ThemeHelper.TEXT_MUTED)
-            textSize = 11.5f
+            setTextColor(p.textMuted)
+            textSize = 11f
             maxLines = 1
         })
 
-        cardRow.addView(card)
-        return cardRow
+        return card
     }
 
     private fun showNoteActions(note: NoteItem) {
@@ -993,9 +1256,7 @@ class MainActivity : AppCompatActivity() {
 
     // ===================== DAY-BY-DAY PLANNER TAB =====================
 
-    private fun renderTasksTab(accent: Int) {
-        val settings = NotesRepository.loadSettings(this)
-        val accent2 = ThemeHelper.accentSecondary(settings.accentColor)
+    private fun renderTasksTab(p: ThemePalette) {
         val q = searchQuery.lowercase()
         val all = NotesRepository.collectAllTasks(this).filter {
             q.isEmpty() || it.text.lowercase().contains(q) || it.noteTitle.lowercase().contains(q)
@@ -1009,18 +1270,13 @@ class MainActivity : AppCompatActivity() {
         val overdueOpen = open.count { it.bucket == TaskBucket.OVERDUE }
         val tomorrowOpen = open.count { it.bucket == TaskBucket.TOMORROW }
 
-        // 1. Today Summary Hero Card
         if (q.isEmpty()) {
+            // Atmospheric Hero Card for Today
             val hero = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = ThemeHelper.gradientPill(
-                    this@MainActivity,
-                    ThemeHelper.accentTintBg(settings.accentColor),
-                    Color.parseColor("#16161F"),
-                    20,
-                    ThemeHelper.BORDER_SUBTLE
-                )
-                setPadding(dp(16), dp(14), dp(16), dp(14))
+                background = ThemeHelper.gradientPill(this@MainActivity, p.accent, p.accent2, 26)
+                elevation = dp(3).toFloat()
+                setPadding(dp(18), dp(16), dp(18), dp(16))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1031,47 +1287,47 @@ class MainActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             topLine.addView(TextView(this).apply {
-                text = "☀️  Сегодня, ${DateHelper.todayPrettyShort()}"
+                text = "Сегодня, ${DateHelper.todayPrettyShort()}"
                 setTextColor(Color.WHITE)
-                textSize = 16.5f
+                textSize = 19f
                 setTypeface(null, Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             val rightMetric = if (todayTasks.isNotEmpty()) "$todayDone / ${todayTasks.size}" else "0 дел"
             topLine.addView(TextView(this).apply {
                 text = rightMetric
-                setTextColor(if (todayTasks.isNotEmpty() && todayOpen == 0) ThemeHelper.SUCCESS else accent)
-                textSize = 13.5f
+                setTextColor(Color.WHITE)
+                textSize = 13f
                 setTypeface(null, Typeface.BOLD)
-                background = ThemeHelper.pill(this@MainActivity, ThemeHelper.BG_CARD, 10)
-                setPadding(dp(10), dp(4), dp(10), dp(4))
+                background = ThemeHelper.pill(this@MainActivity, Color.parseColor("#33FFFFFF"), 12)
+                setPadding(dp(11), dp(4), dp(11), dp(4))
             })
             hero.addView(topLine)
 
             val subInfo = buildString {
-                if (overdueOpen > 0) append("🔥 Просрочено: $overdueOpen  ·  ")
-                append("На завтра: $tomorrowOpen")
+                if (overdueOpen > 0) append("Просрочено: $overdueOpen · ")
+                append("Завтра: $tomorrowOpen")
                 val afterTom = open.count { it.bucket == TaskBucket.AFTER_TOMORROW }
-                if (afterTom > 0) append("  ·  Послезавтра: $afterTom")
+                if (afterTom > 0) append(" · Послезавтра: $afterTom")
             }
             val subRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(4), 0, dp(8))
+                setPadding(0, dp(6), 0, dp(10))
             }
             subRow.addView(TextView(this).apply {
                 text = subInfo
-                setTextColor(ThemeHelper.TEXT_SEC)
+                setTextColor(Color.parseColor("#E6FFFFFF"))
                 textSize = 12.5f
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             subRow.addView(TextView(this).apply {
-                text = "⚡ ИИ-план"
+                text = "ИИ-план →"
                 setTextColor(Color.WHITE)
-                textSize = 11.5f
+                textSize = 12f
                 setTypeface(null, Typeface.BOLD)
-                background = ThemeHelper.pill(this@MainActivity, ThemeHelper.BG_CARD, 10, accent)
-                setPadding(dp(10), dp(4), dp(10), dp(4))
+                background = ThemeHelper.pill(this@MainActivity, Color.parseColor("#2EFFFFFF"), 12)
+                setPadding(dp(11), dp(5), dp(11), dp(5))
                 setOnClickListener {
                     startActivity(Intent(this@MainActivity, AiChatActivity::class.java))
                 }
@@ -1081,16 +1337,11 @@ class MainActivity : AppCompatActivity() {
             if (todayTasks.isNotEmpty()) {
                 val bar = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    background = ThemeHelper.pill(this@MainActivity, ThemeHelper.BG_CARD, 4)
+                    background = ThemeHelper.pill(this@MainActivity, Color.parseColor("#33FFFFFF"), 4)
                     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6))
                 }
                 bar.addView(View(this).apply {
-                    background = ThemeHelper.gradientPill(
-                        this@MainActivity,
-                        if (todayOpen == 0) ThemeHelper.SUCCESS else accent,
-                        if (todayOpen == 0) ThemeHelper.SUCCESS else accent2,
-                        4
-                    )
+                    background = ThemeHelper.pill(this@MainActivity, Color.WHITE, 4)
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, todayDone.toFloat())
                 })
                 bar.addView(View(this).apply {
@@ -1099,26 +1350,36 @@ class MainActivity : AppCompatActivity() {
                 hero.addView(bar)
             }
             contentContainer.addView(hero)
-
-            // 2. Inline Quick-Add Task Card with Day Chips
-            contentContainer.addView(buildQuickAddTaskCard(accent))
+            contentContainer.addView(buildQuickAddTaskCard(p))
         }
 
-        listHeader(
-            "В РАБОТЕ: ${open.size}  ·  ГОТОВО: ${doneList.size}",
-            if (doneList.isEmpty()) null else if (showDoneTasks) "Скрыть готовые" else "Показать готовые"
-        ) {
-            showDoneTasks = !showDoneTasks
-            renderContentList()
+        listHeaderRow.addView(TextView(this).apply {
+            text = "В РАБОТЕ: ${open.size} · ГОТОВО: ${doneList.size}"
+            setTextColor(p.textMuted)
+            textSize = 11.5f
+            setTypeface(null, Typeface.BOLD)
+            letterSpacing = 0.04f
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        if (doneList.isNotEmpty()) {
+            listHeaderRow.addView(TextView(this).apply {
+                text = if (showDoneTasks) "Скрыть готовые" else "Показать готовые"
+                setTextColor(p.textSec)
+                textSize = 12.5f
+                setPadding(dp(8), dp(6), dp(4), dp(6))
+                setOnClickListener {
+                    showDoneTasks = !showDoneTasks
+                    renderContentList()
+                }
+            })
         }
 
         if (all.isEmpty()) {
-            if (q.isNotEmpty()) emptyState("🔍", "Дел не найдено", "Попробуй другое слово")
-            else emptyState("✅", "План пуст", "Добавь задачу строкой выше или надиктуй дела нейросети — она сама проставит даты")
+            if (q.isNotEmpty()) emptyState(p, R.drawable.ic_search, "Дел не найдено", "Попробуй другое слово")
+            else emptyState(p, R.drawable.ic_tasks, "План чист", "Добавь задачу выше или попроси ИИ-организатор составить расписание")
             return
         }
 
-        // Group open tasks by day bucket in chronological order
         val bucketOrder = listOf(
             TaskBucket.OVERDUE,
             TaskBucket.TODAY,
@@ -1137,11 +1398,11 @@ class MainActivity : AppCompatActivity() {
             val headerRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(4), dp(12), dp(2), dp(6))
+                setPadding(dp(4), dp(12), dp(2), dp(7))
             }
             headerRow.addView(TextView(this).apply {
                 text = "${DateHelper.sectionHeader(bucket)}  (${items.size})"
-                setTextColor(if (bucket == TaskBucket.OVERDUE) ThemeHelper.DANGER else if (bucket == TaskBucket.TODAY) accent else ThemeHelper.TEXT_SEC)
+                setTextColor(if (bucket == TaskBucket.OVERDUE) p.danger else if (bucket == TaskBucket.TODAY) p.accent else p.textSec)
                 textSize = 12.5f
                 setTypeface(null, Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -1149,10 +1410,10 @@ class MainActivity : AppCompatActivity() {
             if (bucket == TaskBucket.OVERDUE) {
                 headerRow.addView(TextView(this).apply {
                     text = "Перенести на сегодня"
-                    setTextColor(Color.WHITE)
+                    setTextColor(p.danger)
                     textSize = 11.5f
                     setTypeface(null, Typeface.BOLD)
-                    background = ThemeHelper.pill(this@MainActivity, Color.parseColor("#35171A"), 10, ThemeHelper.DANGER)
+                    background = ThemeHelper.pill(this@MainActivity, p.dangerBg, 11, p.danger)
                     setPadding(dp(10), dp(5), dp(10), dp(5))
                     setOnClickListener {
                         val moved = NotesRepository.rescheduleAllOverdueToToday(this@MainActivity)
@@ -1165,27 +1426,29 @@ class MainActivity : AppCompatActivity() {
             contentContainer.addView(headerRow)
 
             for (task in items) {
-                contentContainer.addView(buildTaskRow(task, accent))
+                contentContainer.addView(buildTaskRow(task, p))
             }
         }
 
         if (showDoneTasks && doneList.isNotEmpty()) {
             contentContainer.addView(TextView(this).apply {
-                text = "✓  ВЫПОЛНЕНО (${doneList.size})"
-                setTextColor(ThemeHelper.TEXT_MUTED)
-                textSize = 12f
+                text = "ВЫПОЛНЕНО (${doneList.size})"
+                setTextColor(p.textMuted)
+                textSize = 11.5f
                 setTypeface(null, Typeface.BOLD)
-                setPadding(dp(4), dp(16), dp(4), dp(6))
+                letterSpacing = 0.05f
+                setPadding(dp(4), dp(16), dp(4), dp(7))
             })
-            for (task in doneList) contentContainer.addView(buildTaskRow(task, accent))
+            for (task in doneList) contentContainer.addView(buildTaskRow(task, p))
         }
     }
 
-    private fun buildQuickAddTaskCard(accent: Int): View {
+    private fun buildQuickAddTaskCard(p: ThemePalette): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = ThemeHelper.pill(this@MainActivity, ThemeHelper.BG_CARD, 18, ThemeHelper.BORDER_SUBTLE)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = ThemeHelper.pill(this@MainActivity, p.card, 22, p.border)
+            elevation = if (p.isLight) dp(1).toFloat() else 0f
+            setPadding(dp(12), dp(11), dp(12), dp(11))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1202,13 +1465,13 @@ class MainActivity : AppCompatActivity() {
                 setText(quickTaskDraftText)
                 setSelection(quickTaskDraftText.length)
             }
-            setTextColor(Color.WHITE)
-            setHintTextColor(ThemeHelper.TEXT_MUTED)
+            setTextColor(p.textMain)
+            setHintTextColor(p.textMuted)
             textSize = 14.5f
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_DONE
-            background = ThemeHelper.pill(this@MainActivity, ThemeHelper.BG_INPUT, 12)
-            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = ThemeHelper.pill(this@MainActivity, p.input, 14)
+            setPadding(dp(13), dp(10), dp(13), dp(10))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -1235,14 +1498,13 @@ class MainActivity : AppCompatActivity() {
         }
         taskEt.setOnEditorActionListener { _, _, _ -> submitQuick(); true }
 
-        val addBtn = TextView(this).apply {
-            text = "+"
-            textSize = 21f
-            setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = ThemeHelper.pill(this@MainActivity, accent, 12)
+        val addBtn = FrameLayout(this).apply {
+            background = ThemeHelper.pill(this@MainActivity, p.accent, 14)
+            isClickable = true
             layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(8) }
+            addView(ThemeHelper.vectorIcon(this@MainActivity, R.drawable.ic_plus, Color.WHITE, 20).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)
+            })
             setOnClickListener { submitQuick() }
         }
         inputRow.addView(taskEt)
@@ -1254,7 +1516,7 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
+            ).apply { topMargin = dp(9) }
         }
         val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
 
@@ -1266,10 +1528,10 @@ class MainActivity : AppCompatActivity() {
             chips.addView(TextView(this).apply {
                 text = label
                 textSize = 12f
-                setTextColor(if (selected) Color.WHITE else ThemeHelper.TEXT_SEC)
+                setTextColor(if (selected) p.onAccent else p.textSec)
                 setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-                background = ThemeHelper.pill(this@MainActivity, if (selected) accent else ThemeHelper.BG_CARD_ALT, 10)
-                setPadding(dp(10), dp(6), dp(10), dp(6))
+                background = ThemeHelper.pill(this@MainActivity, if (selected) p.accent else p.cardAlt, 12)
+                setPadding(dp(11), dp(6), dp(11), dp(6))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1287,7 +1549,7 @@ class MainActivity : AppCompatActivity() {
         dayChip("Завтра", quickTaskDueIso == tomorrow) { quickTaskDueIso = tomorrow; renderContentList() }
         dayChip("Послезавтра", quickTaskDueIso == afterTom) { quickTaskDueIso = afterTom; renderContentList() }
         dayChip(
-            if (isCustomDate) "📅 ${DateHelper.formatDueBadge(quickTaskDueIso)}" else "📅 Дата…",
+            if (isCustomDate) DateHelper.formatDueBadge(quickTaskDueIso) ?: "Дата" else "Календарь…",
             isCustomDate
         ) {
             pickCalendarDate(quickTaskDueIso) { picked ->
@@ -1302,18 +1564,19 @@ class MainActivity : AppCompatActivity() {
         return card
     }
 
-    private fun buildTaskRow(task: TaskRef, accent: Int): View {
+    private fun buildTaskRow(task: TaskRef, p: ThemePalette): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(52)
+            minimumHeight = dp(54)
             background = ThemeHelper.pill(
                 this@MainActivity,
-                ThemeHelper.BG_CARD,
-                15,
-                if (!task.done && task.bucket == TaskBucket.OVERDUE) Color.parseColor("#55FF453A") else ThemeHelper.BORDER_SUBTLE
+                p.card,
+                18,
+                if (!task.done && task.bucket == TaskBucket.OVERDUE) p.danger else p.border
             )
-            setPadding(dp(14), dp(10), dp(12), dp(10))
+            elevation = if (p.isLight) dp(1).toFloat() else 0f
+            setPadding(dp(14), dp(11), dp(12), dp(11))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1334,17 +1597,17 @@ class MainActivity : AppCompatActivity() {
         row.addView(TextView(this).apply {
             text = if (task.done) "✓" else ""
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(p.onAccent)
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             background = if (task.done) {
-                ThemeHelper.pill(this@MainActivity, accent, 8)
+                ThemeHelper.pill(this@MainActivity, p.accent, 9)
             } else {
                 ThemeHelper.pill(
                     this@MainActivity,
                     Color.TRANSPARENT,
-                    8,
-                    if (task.bucket == TaskBucket.OVERDUE) ThemeHelper.DANGER else ThemeHelper.TEXT_MUTED,
+                    9,
+                    if (task.bucket == TaskBucket.OVERDUE) p.danger else p.textMuted,
                     2
                 )
             }
@@ -1358,31 +1621,31 @@ class MainActivity : AppCompatActivity() {
         col.addView(TextView(this).apply {
             text = task.text
             textSize = 15f
-            setTextColor(if (task.done) ThemeHelper.TEXT_MUTED else Color.WHITE)
+            setTextColor(if (task.done) p.textMuted else p.textMain)
             if (task.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
         })
         col.addView(TextView(this).apply {
             text = task.noteTitle
             textSize = 11.5f
             maxLines = 1
-            setTextColor(ThemeHelper.TEXT_MUTED)
+            setTextColor(p.textMuted)
             setPadding(0, dp(2), 0, 0)
         })
         row.addView(col)
 
-        val badgeText = DateHelper.formatDueBadge(task.dueDate) ?: "📅"
+        val badgeText = DateHelper.formatDueBadge(task.dueDate) ?: "Дата"
         val (badgeBg, badgeTxt) = if (task.done || task.dueDate == null) {
-            ThemeHelper.BG_CARD_ALT to ThemeHelper.TEXT_MUTED
+            p.cardAlt to p.textMuted
         } else {
-            ThemeHelper.dueBadgeColors(task.dueDate, accent)
+            ThemeHelper.dueBadgeColors(task.dueDate, p)
         }
         row.addView(TextView(this).apply {
             text = badgeText
             textSize = 11f
             setTypeface(null, Typeface.BOLD)
             setTextColor(badgeTxt)
-            background = ThemeHelper.pill(this@MainActivity, badgeBg, 9)
-            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = ThemeHelper.pill(this@MainActivity, badgeBg, 10)
+            setPadding(dp(9), dp(5), dp(9), dp(5))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1414,8 +1677,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun pickCalendarDate(initialIso: String?, onPicked: (String) -> Unit) {
         val cal = initialIso?.let { DateHelper.parseIso(it) } ?: Calendar.getInstance()
+        val dlgTheme = if (pal().isLight) R.style.Theme_SmartNotes_Dialog_Light else R.style.Theme_SmartNotes_Dialog_Dark
         DatePickerDialog(
             this,
+            dlgTheme,
             { _, year, month, day ->
                 onPicked(DateHelper.formatIso(year, month, day))
             },
@@ -1425,14 +1690,14 @@ class MainActivity : AppCompatActivity() {
         ).show()
     }
 
-    // ===================== MENUS & MODEL PICKER =====================
-
     private fun showMainMenu() {
         val trashCount = NotesRepository.loadTrash(this).size
+        val curThemeName = ThemeHelper.themeDisplayName(NotesRepository.loadSettings(this).uiTheme)
         ActionSheet(this)
-            .item("🤖", "ИИ-организатор и чат", "Массовые правки, перенос дат, советы и выгрузка в Obsidian") {
+            .item("✨", "ИИ-организатор и чат", "Массовые правки, перенос дат, советы и выгрузка в Obsidian") {
                 startActivity(Intent(this, AiChatActivity::class.java))
             }
+            .item("🎨", "Тема оформления", "Сейчас: $curThemeName") { showThemePicker() }
             .item("🔍", "Поиск") { focusSearch() }
             .item("⇅", "Сортировка заметок") { showSortPicker() }
             .item(
@@ -1457,6 +1722,19 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this, SettingsActivity::class.java))
             }
             .show()
+    }
+
+    private fun showThemePicker() {
+        val settings = NotesRepository.loadSettings(this)
+        val sheet = ActionSheet(this, "Оформление приложения")
+        ThemeHelper.uiThemes.forEach { (key, title, desc) ->
+            sheet.item(if (settings.uiTheme == key) "●" else "○", title, desc) {
+                settings.uiTheme = key
+                NotesRepository.saveSettings(this, settings)
+                renderAll()
+            }
+        }
+        sheet.show()
     }
 
     private fun showSortPicker() {
@@ -1508,22 +1786,22 @@ class MainActivity : AppCompatActivity() {
         val sheet = ActionSheet(this, "Профиль API и модель")
 
         if (settings.profiles.isNotEmpty()) {
-            settings.profiles.forEach { p ->
-                val active = p.id == settings.activeProfileId
+            settings.profiles.forEach { prof ->
+                val active = prof.id == settings.activeProfileId
                 sheet.item(
                     if (active) "✓" else "⚡",
-                    p.name,
-                    "${p.model} · ${ApiProtocol.fromKey(p.protocol).label}"
+                    prof.name,
+                    "${prof.model} · ${ApiProtocol.fromKey(prof.protocol).label}"
                 ) {
-                    settings.activeProfileId = p.id
-                    settings.apiProtocol = p.protocol
-                    settings.apiBaseUrl = p.baseUrl
-                    settings.apiKey = p.apiKey
-                    settings.selectedModel = p.model
+                    settings.activeProfileId = prof.id
+                    settings.apiProtocol = prof.protocol
+                    settings.apiBaseUrl = prof.baseUrl
+                    settings.apiKey = prof.apiKey
+                    settings.selectedModel = prof.model
                     NotesRepository.saveSettings(this, settings)
                     WidgetUpdater.refreshAll(this)
                     renderAll()
-                    Toast.makeText(this, "Профиль: ${p.name}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Профиль: ${prof.name}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -1552,7 +1830,7 @@ class MainActivity : AppCompatActivity() {
             if (nice != id) "$mark$nice ($id)" else "$mark$id"
         }.toTypedArray()
 
-        AlertDialog.Builder(this)
+        ThemeHelper.dialogBuilder(this)
             .setTitle("Выбор модели")
             .setItems(display) { _, which ->
                 settings.selectedModel = list[which]
