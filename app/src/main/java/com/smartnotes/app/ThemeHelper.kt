@@ -416,7 +416,7 @@ object ThemeHelper {
     fun dialogInput(context: Context, et: EditText): View {
         val p = palette(context)
         return FrameLayout(context).apply {
-            setPadding(dp(context, 20), dp(8), dp(20), 0)
+            setPadding(dp(context, 20), dp(context, 8), dp(context, 20), 0)
             et.setTextColor(p.textMain)
             et.setHintTextColor(p.textMuted)
             addView(et)
