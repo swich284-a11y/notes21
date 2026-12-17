@@ -74,11 +74,15 @@ class AiBriefWidgetProvider : AppWidgetProvider() {
             loading: Boolean
         ) {
             val settings = NotesRepository.loadSettings(context)
-            val accent = ThemeHelper.accentColor(settings.accentColor)
+            val p = ThemeHelper.paletteFor(settings.uiTheme, settings.accentColor)
+            val accent = p.accent
             val brief = NotesRepository.loadAiBrief(context)
 
             val views = RemoteViews(context.packageName, R.layout.widget_ai_brief)
             views.setTextColor(R.id.wa_badge, accent)
+            views.setTextColor(R.id.wa_headline, p.textMain)
+            views.setTextColor(R.id.wa_body, p.textSec)
+            views.setTextColor(R.id.wa_footer, p.textMuted)
 
             if (loading) {
                 views.setTextViewText(R.id.wa_badge, "✨ ИИ ДУМАЕТ...")

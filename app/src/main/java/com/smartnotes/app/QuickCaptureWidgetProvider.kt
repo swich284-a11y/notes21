@@ -23,11 +23,14 @@ class QuickCaptureWidgetProvider : AppWidgetProvider() {
 
         private fun updateOne(context: Context, manager: AppWidgetManager, widgetId: Int) {
             val settings = NotesRepository.loadSettings(context)
+            val p = ThemeHelper.paletteFor(settings.uiTheme, settings.accentColor)
             val openCount = NotesRepository.collectAllTasks(context).count { !it.done }
             val modelName = AppSettings.prettyModelName(settings.selectedModel)
 
             val views = RemoteViews(context.packageName, R.layout.widget_quick_capture)
             views.setTextViewText(R.id.wq_sub, "$modelName • дел: $openCount")
+            views.setTextColor(R.id.wq_title, p.textMain)
+            views.setTextColor(R.id.wq_sub, p.textMuted)
 
             val writePi = PendingIntent.getActivity(
                 context,

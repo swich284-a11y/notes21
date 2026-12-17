@@ -20,6 +20,11 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.work.Constraints
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import java.util.UUID
 import java.util.concurrent.Executors
 
@@ -92,7 +97,12 @@ class AiChatActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::titleView.isInitialized) renderAll()
+        if (::titleView.isInitialized) {
+            // Перечитываем сессию — фоновый worker мог дописать ответ, пока экран был закрыт.
+            val refreshed = NotesRepository.loadChats(this).firstOrNull { it.id == session.id }
+            if (refreshed != null) session = refreshed
+            renderAll()
+        }
     }
 
     override fun onDestroy() {
@@ -562,7 +572,9 @@ class AiChatActivity : AppCompatActivity() {
             }
         }
 
-        if (busy) {
+        // «Думает…» показываем, если есть ожидающий ответа запрос (фоновый worker ещё работает).
+        val hasPending = session.messages.any { it.pending }
+        if (busy || hasPending) {
             messagesContainer.addView(TextView(this).apply {
                 text = if (organizerMode) {
                     "⏳  ${AppSettings.prettyModelName(settings.selectedModel)} анализирует заметки…"
@@ -656,7 +668,9 @@ class AiChatActivity : AppCompatActivity() {
         if (session.messages.isEmpty()) {
             session.title = text.lines().firstOrNull()?.trim()?.take(36)?.ifBlank { "ИИ-организатор" } ?: "ИИ-организатор"
         }
-        session.messages.add(ChatMessage("user", text))
+        // Помечаем сообщение как ожидающее ответа — фоновый worker снимет флаг после ответа.
+        val userMsg = ChatMessage("user", text, pending = true)
+        session.messages.add(userMsg)
         session.modelUsed = settings.selectedModel
         session.updatedAt = System.currentTimeMillis()
         NotesRepository.upsertChat(this, session)
@@ -665,46 +679,36 @@ class AiChatActivity : AppCompatActivity() {
         sendBtn.alpha = 0.5f
         renderAll()
 
-        val historySnapshot = session.messages.toList()
-        val useOrganizer = organizerMode
-        val vaultSnapshot = if (useOrganizer) VaultOrganizer.buildVaultSnapshot(this, focusNoteId) else ""
+        // Запрос уходит в фоновый worker, а не в локальный executor — ответ придёт,
+        // даже если пользователь закроет экран чата или всё приложение.
+        val inputData = workDataOf(
+            AiChatWorker.KEY_CHAT_ID to session.id,
+            AiChatWorker.KEY_ORGANIZER to organizerMode,
+            AiChatWorker.KEY_FOCUS_NOTE_ID to (focusNoteId ?: "")
+        )
+        val request = OneTimeWorkRequestBuilder<AiChatWorker>()
+            .setInputData(inputData)
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
+            )
+            .build()
+        WorkManager.getInstance(this).enqueue(request)
 
-        executor.execute {
-            try {
-                val replyMsg = if (useOrganizer) {
-                    val res = AiClient.sendOrganizerChat(settings, historySnapshot, vaultSnapshot)
-                    ChatMessage(
-                        role = "assistant",
-                        text = res.reply,
-                        actionsJson = VaultAction.listToJson(res.actions)
-                    )
-                } else {
-                    val reply = AiClient.sendChat(settings, historySnapshot, null)
-                    ChatMessage(role = "assistant", text = reply)
-                }
-                mainHandler.post {
-                    if (isFinishing || isDestroyed) return@post
-                    busy = false
-                    sendBtn.alpha = 1f
-                    session.messages.add(replyMsg)
-                    session.updatedAt = System.currentTimeMillis()
-                    NotesRepository.upsertChat(this, session)
-                    renderAll()
-                }
-            } catch (e: Exception) {
-                mainHandler.post {
-                    if (isFinishing || isDestroyed) return@post
-                    busy = false
-                    sendBtn.alpha = 1f
-                    renderAll()
-                    ThemeHelper.dialogBuilder(this)
-                        .setTitle("Ошибка API")
-                        .setMessage(e.message ?: "Не удалось получить ответ")
-                        .setPositiveButton("OK", null)
-                        .show()
+        // Наблюдаем за завершением фонового запроса и обновляем UI, если экран ещё открыт.
+        WorkManager.getInstance(this).getWorkInfoByIdLiveData(request.id)
+            .observe(this) { info ->
+                if (info != null && info.state.isFinished) {
+                    if (!isFinishing && !isDestroyed) {
+                        val fresh = NotesRepository.loadChats(this).firstOrNull { it.id == session.id }
+                        if (fresh != null) session = fresh
+                        busy = false
+                        sendBtn.alpha = 1f
+                        renderAll()
+                    }
                 }
             }
-        }
     }
 
     private fun saveWholeChatToObsidian() {

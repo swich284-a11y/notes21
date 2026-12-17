@@ -179,7 +179,15 @@ object UpdateManager {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        activity.startActivity(intent)
+        try {
+            activity.startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(
+                activity,
+                "Не удалось запустить установку: ${e.message}. Возможно, установлена версия с другой подписью — сделай бэкап (Настройки → Резервная копия), удали приложение и поставь заново.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     fun showUpdateDialog(activity: Activity, release: ReleaseInfo) {

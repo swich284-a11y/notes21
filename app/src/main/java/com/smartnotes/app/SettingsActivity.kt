@@ -21,11 +21,18 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import android.content.Context
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -562,6 +569,7 @@ class SettingsActivity : AppCompatActivity() {
             setOnClickListener {
                 collectInputs()
                 NotesRepository.saveSettings(this@SettingsActivity, settings)
+                scheduleAiBriefAutoRefresh(this@SettingsActivity, settings)
                 WidgetUpdater.refreshAll(this@SettingsActivity)
                 Toast.makeText(this@SettingsActivity, "Сохранено", Toast.LENGTH_SHORT).show()
                 finish()
@@ -1035,6 +1043,26 @@ class SettingsActivity : AppCompatActivity() {
                     testResultView.text = "Ошибка: ${e.message}"
                 }
             }
+        }
+    }
+
+    private fun scheduleAiBriefAutoRefresh(context: Context, s: AppSettings) {
+        val wm = WorkManager.getInstance(context)
+        if (s.autoRefreshAiWidget && s.hasApiKey()) {
+            val request = PeriodicWorkRequestBuilder<AiBriefWorker>(6, TimeUnit.HOURS)
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .build()
+                )
+                .build()
+            wm.enqueueUniquePeriodicWork(
+                "ai_brief_auto_refresh",
+                ExistingPeriodicWorkPolicy.UPDATE,
+                request
+            )
+        } else {
+            wm.cancelUniqueWork("ai_brief_auto_refresh")
         }
     }
 

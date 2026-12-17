@@ -302,7 +302,8 @@ data class ChatMessage(
     val timestamp: Long = System.currentTimeMillis(),
     var actionsJson: String = "",
     var applied: Boolean = false,
-    var appliedSummary: String = ""
+    var appliedSummary: String = "",
+    var pending: Boolean = false // true, пока фоновый worker ещё не вернул ответ
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("role", role)
@@ -311,6 +312,7 @@ data class ChatMessage(
         if (actionsJson.isNotBlank()) put("actionsJson", actionsJson)
         if (applied) put("applied", true)
         if (appliedSummary.isNotBlank()) put("appliedSummary", appliedSummary)
+        if (pending) put("pending", true)
     }
 
     companion object {
@@ -320,7 +322,8 @@ data class ChatMessage(
             timestamp = o.optLong("timestamp", System.currentTimeMillis()),
             actionsJson = o.optString("actionsJson", ""),
             applied = o.optBoolean("applied", false),
-            appliedSummary = o.optString("appliedSummary", "")
+            appliedSummary = o.optString("appliedSummary", ""),
+            pending = o.optBoolean("pending", false)
         )
     }
 }

@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -55,7 +54,8 @@ class TasksWidgetProvider : AppWidgetProvider() {
 
         private fun updateOne(context: Context, manager: AppWidgetManager, widgetId: Int) {
             val settings = NotesRepository.loadSettings(context)
-            val accent = ThemeHelper.accentColor(settings.accentColor)
+            val p = ThemeHelper.paletteFor(settings.uiTheme, settings.accentColor)
+            val accent = p.accent
             val allTasks = NotesRepository.collectAllTasks(context)
 
             val openTasks = allTasks.filter { !it.done }
@@ -69,7 +69,10 @@ class TasksWidgetProvider : AppWidgetProvider() {
             val totalCount = if (todayAll.isNotEmpty()) todayAll.size else allTasks.size
 
             val views = RemoteViews(context.packageName, R.layout.widget_tasks)
-            views.setTextColor(R.id.wt_tag, if (overdueCount > 0) ThemeHelper.DANGER else accent)
+            // Текст под текущую тему, чтобы виджет не выбивался из светлой палитры.
+            views.setTextColor(R.id.wt_title, p.textMain)
+            views.setTextColor(R.id.wt_empty, p.textMuted)
+            views.setTextColor(R.id.wt_tag, if (overdueCount > 0) p.danger else accent)
             val tagText = when {
                 overdueCount > 0 -> "🔥 ПРОСР. $overdueCount · СЕГ. $todayOpen"
                 todayOpen > 0 -> "СЕГОДНЯ · $todayOpen"
@@ -86,7 +89,7 @@ class TasksWidgetProvider : AppWidgetProvider() {
             val ringLabel = if (totalCount == 0) "✓" else "$doneCount/$totalCount"
             views.setImageViewBitmap(
                 R.id.wt_ring,
-                drawProgressRing(progress, ringLabel, accent)
+                drawProgressRing(progress, ringLabel, accent, p)
             )
 
             val ordered = (openTasks + allTasks.filter { it.done }).take(ROW_IDS.size)
@@ -114,9 +117,9 @@ class TasksWidgetProvider : AppWidgetProvider() {
                         }
                         views.setTextViewText(rowId, "$prefix${t.text}$suffix")
                         val rowColor = when {
-                            t.done -> Color.parseColor("#63636E")
-                            t.bucket == TaskBucket.OVERDUE -> Color.parseColor("#FF6961")
-                            else -> Color.parseColor("#F5F5F7")
+                            t.done -> p.textMuted
+                            t.bucket == TaskBucket.OVERDUE -> p.danger
+                            else -> p.textMain
                         }
                         views.setTextColor(rowId, rowColor)
                         views.setViewVisibility(rowId, View.VISIBLE)
@@ -161,10 +164,21 @@ class TasksWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.wt_add_btn, openCreate)
 
+            // Кнопка принудительного обновления виджета.
+            val refreshPi = PendingIntent.getBroadcast(
+                context,
+                3102,
+                Intent(context, TasksWidgetProvider::class.java).apply {
+                    action = ACTION_REFRESH_TASKS
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.wt_refresh_btn, refreshPi)
+
             manager.updateAppWidget(widgetId, views)
         }
 
-        private fun drawProgressRing(progress: Float, centerText: String, accentColor: Int): Bitmap {
+        private fun drawProgressRing(progress: Float, centerText: String, accentColor: Int, p: ThemePalette): Bitmap {
             val size = 160
             val stroke = 15f
             val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -175,7 +189,7 @@ class TasksWidgetProvider : AppWidgetProvider() {
             val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = stroke
-                color = Color.parseColor("#2E2E36")
+                color = p.cardAlt
             }
             canvas.drawArc(rect, 0f, 360f, false, bgPaint)
 
@@ -190,7 +204,7 @@ class TasksWidgetProvider : AppWidgetProvider() {
             }
 
             val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
+                color = p.textMain
                 textSize = if (centerText.length >= 4) 34f else 44f
                 textAlign = Paint.Align.CENTER
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
